@@ -434,17 +434,25 @@ def get_user_ride_history(db: Session, user_id: int) -> tuple[list[dict], list[d
         JOIN dbo.locations lo ON lo.location_id = r.origin_location_id
         JOIN dbo.locations ld ON ld.location_id = r.destination_location_id
     """
-    driver_rows = db.execute(
-        text(f"{base_select} WHERE r.driver_id = :user_id ORDER BY r.departure_time DESC"),
-        {"user_id": user_id},
-    ).mappings()
-    passenger_rows = db.execute(
-        text(
-            f"{base_select} "
-            "JOIN dbo.ride_passengers rp ON rp.ride_id = r.ride_id "
-            "WHERE rp.passenger_id = :user_id "
-            "ORDER BY r.departure_time DESC"
-        ),
-        {"user_id": user_id},
-    ).mappings()
+    driver_rows = (
+        db.execute(
+            text(f"{base_select} WHERE r.driver_id = :user_id ORDER BY r.departure_time DESC"),
+            {"user_id": user_id},
+        )
+        .mappings()
+        .all()
+    )
+    passenger_rows = (
+        db.execute(
+            text(
+                f"{base_select} "
+                "JOIN dbo.ride_passengers rp ON rp.ride_id = r.ride_id "
+                "WHERE rp.passenger_id = :user_id "
+                "ORDER BY r.departure_time DESC"
+            ),
+            {"user_id": user_id},
+        )
+        .mappings()
+        .all()
+    )
     return [dict(row) for row in driver_rows], [dict(row) for row in passenger_rows]
