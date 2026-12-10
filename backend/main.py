@@ -3,6 +3,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 from core.limiter import limiter
+from routes.admin import router as admin_router
 from routes.auth import router as auth_router
 from routes.chat import router as chat_router
 from routes.locations import router as locations_router
@@ -20,6 +21,7 @@ def create_app() -> FastAPI:
     application.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
     application.include_router(auth_router)
+    application.include_router(admin_router)
     application.include_router(users_router)
     application.include_router(vehicles_router)
     application.include_router(locations_router)

@@ -1,4 +1,5 @@
 from Models.Conversation import Conversation
+from Models.DriverRequest import DriverRequest
 from Models.FavoriteRoute import FavoriteRoute
 from Models.Location import Geography, Location
 from Models.Message import Message
@@ -16,6 +17,7 @@ from Models.Vehicle import Vehicle
 
 __all__ = [
     "Conversation",
+    "DriverRequest",
     "FavoriteRoute",
     "Geography",
     "Location",
