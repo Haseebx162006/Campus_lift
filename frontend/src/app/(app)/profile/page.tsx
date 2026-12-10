@@ -1,19 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   BadgeCheck,
   Car,
   CheckCircle2,
+  Clock,
   LogOut,
   ShieldAlert,
   ShieldCheck,
   Star,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthContext";
-import { ApiError, enableDriverMode, updateMe } from "@/lib/api";
+import {
+  ApiError,
+  getMyDriverRequest,
+  requestDriverApproval,
+  updateMe,
+  type DriverRequestItem,
+} from "@/lib/api";
 
 export default function ProfilePage() {
   const { user, setUser, logoutAll } = useAuth();
@@ -28,12 +35,35 @@ export default function ProfilePage() {
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || "");
 
   const [saving, setSaving] = useState(false);
-  const [enablingDriver, setEnablingDriver] = useState(false);
+  const [submittingDriverRequest, setSubmittingDriverRequest] = useState(false);
+  const [driverRequest, setDriverRequest] = useState<DriverRequestItem | null>(null);
+  const [loadingDriverRequest, setLoadingDriverRequest] = useState(false);
+  const [driverNote, setDriverNote] = useState("");
   const [revokingAll, setRevokingAll] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [driverError, setDriverError] = useState<string | null>(null);
   const [driverSuccess, setDriverSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user || user.can_drive) return;
+    let active = true;
+    async function loadDriverRequest() {
+      setLoadingDriverRequest(true);
+      try {
+        const req = await getMyDriverRequest();
+        if (active) setDriverRequest(req);
+      } catch {
+        // Ignore non-fatal fetch errors on initial load
+      } finally {
+        if (active) setLoadingDriverRequest(false);
+      }
+    }
+    loadDriverRequest();
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   if (!user) return null;
 
@@ -66,22 +96,29 @@ export default function ProfilePage() {
     }
   }
 
-  async function handleEnableDriver() {
+  async function handleRequestDriverApproval() {
     setDriverError(null);
     setDriverSuccess(null);
-    setEnablingDriver(true);
+    setSubmittingDriverRequest(true);
     try {
-      const updated = await enableDriverMode();
-      setUser(updated);
-      setDriverSuccess("Driver mode is now active. You can publish corridor rides.");
+      const created = await requestDriverApproval(driverNote);
+      setDriverRequest(created);
+      setDriverNote("");
+      setDriverSuccess(
+        "Driver approval request submitted. An admin will review it shortly."
+      );
     } catch (err) {
       if (err instanceof ApiError && err.status === 400) {
         setDriverError(err.message);
       } else {
-        setDriverError(err instanceof Error ? err.message : "Unable to enable driver mode.");
+        setDriverError(
+          err instanceof Error
+            ? err.message
+            : "Unable to submit driver approval request."
+        );
       }
     } finally {
-      setEnablingDriver(false);
+      setSubmittingDriverRequest(false);
     }
   }
 
@@ -292,8 +329,31 @@ export default function ProfilePage() {
             <p className="mt-4 text-sm leading-relaxed text-[#3c5072]">
               {user.can_drive
                 ? "You can publish corridor rides, manage waypoints, and accept passenger seat requests."
-                : "Register at least one active vehicle in your garage, then activate driver mode to offer rides."}
+                : "Register at least one active vehicle in your garage, then submit a driver approval request for admin review."}
             </p>
+
+            {!user.can_drive && driverRequest && (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {driverRequest.status === "Pending" && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#9a5b06]/30 bg-[#fdf1d6] px-2.5 py-1 text-xs font-bold text-[#9a5b06]">
+                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Awaiting Admin Approval</span>
+                  </span>
+                )}
+                {driverRequest.status === "Approved" && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1d7a46]/30 bg-[#e1f3e8] px-2.5 py-1 text-xs font-bold text-[#1d7a46]">
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Approved</span>
+                  </span>
+                )}
+                {driverRequest.status === "Rejected" && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c2343f]/30 bg-[#fce7e9] px-2.5 py-1 text-xs font-bold text-[#c2343f]">
+                    <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Rejected — you can re-submit</span>
+                  </span>
+                )}
+              </div>
+            )}
 
             {driverError && (
               <div className="mt-4 rounded-xl border border-[#c2343f]/30 bg-[#fce7e9] p-3 text-xs font-semibold text-[#c2343f]">
@@ -316,15 +376,40 @@ export default function ProfilePage() {
 
             <div className="mt-5 flex flex-col gap-2.5">
               {!user.can_drive ? (
-                <button
-                  type="button"
-                  onClick={handleEnableDriver}
-                  disabled={enablingDriver}
-                  className="btn-press btn-hl-yellow inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#f7e64a] px-4 text-sm font-bold text-[#172a46] disabled:opacity-50"
-                >
-                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                  <span>{enablingDriver ? "Checking vehicle..." : "Enable Driver Mode"}</span>
-                </button>
+                loadingDriverRequest ? (
+                  <div className="h-11 w-full animate-pulse rounded-xl bg-[#f2f7fc]" />
+                ) : driverRequest?.status === "Pending" ? (
+                  <p className="rounded-xl border border-[#d6e8f5] bg-[#f2f7fc] px-3.5 py-2.5 text-xs font-medium text-[#3c5072]">
+                    Your request is in the admin review queue.
+                    {driverRequest.note ? ` Note: “${driverRequest.note}”` : ""}
+                  </p>
+                ) : (
+                  <>
+                    <textarea
+                      rows={2}
+                      maxLength={300}
+                      placeholder="Optional note for admin (e.g. daily route or vehicle info)..."
+                      value={driverNote}
+                      onChange={(e) => setDriverNote(e.target.value)}
+                      className="w-full rounded-xl border border-[#b3cbe2] bg-white p-2.5 text-xs font-medium text-[#172a46] outline-none transition-colors focus:border-[#172a46] focus:ring-2 focus:ring-[#2563a8]/20"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleRequestDriverApproval}
+                      disabled={submittingDriverRequest}
+                      className="btn-press btn-hl-yellow inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#f7e64a] px-4 text-sm font-bold text-[#172a46] disabled:opacity-50"
+                    >
+                      <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                      <span>
+                        {submittingDriverRequest
+                          ? "Submitting request..."
+                          : driverRequest?.status === "Rejected"
+                            ? "Re-submit Driver Request"
+                            : "Request Driver Approval"}
+                      </span>
+                    </button>
+                  </>
+                )
               ) : (
                 <Link
                   href="/rides/new"

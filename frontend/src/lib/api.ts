@@ -594,3 +594,130 @@ export async function cancelRideRequest(
     method: "POST",
   });
 }
+
+// ---------------------------------------------------------------------------
+// Driver Requests & Admin Panel
+// ---------------------------------------------------------------------------
+
+export interface AdminStats {
+  total_users: number;
+  active_users: number;
+  blocked_users: number;
+  total_drivers: number;
+  pending_driver_requests: number;
+  total_rides: number;
+}
+
+export interface DriverRequestItem {
+  request_id: number;
+  user_id: number;
+  full_name: string;
+  email: string;
+  department: string | null;
+  status: string;
+  note: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+}
+
+export interface AdminUserItem {
+  user_id: number;
+  email: string;
+  full_name: string;
+  role: string;
+  department: string | null;
+  is_active: boolean;
+  is_email_verified: boolean;
+  can_drive: boolean;
+  created_at: string;
+}
+
+export async function requestDriverApproval(
+  note?: string | null
+): Promise<DriverRequestItem> {
+  return apiFetch<DriverRequestItem>("/api/v1/users/me/driver-request", {
+    method: "POST",
+    body: JSON.stringify({ note: note?.trim() || null }),
+  });
+}
+
+export async function getMyDriverRequest(): Promise<DriverRequestItem | null> {
+  try {
+    return await apiFetch<DriverRequestItem>("/api/v1/users/me/driver-request", {
+      method: "GET",
+    });
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) {
+      return null;
+    }
+    throw err;
+  }
+}
+
+export async function getAdminStats(): Promise<AdminStats> {
+  return apiFetch<AdminStats>("/api/v1/admin/stats", { method: "GET" });
+}
+
+export async function listAdminDriverRequests(
+  status?: string
+): Promise<DriverRequestItem[]> {
+  const params = new URLSearchParams();
+  if (status) {
+    params.set("status", status);
+  }
+  const qs = params.toString();
+  return apiFetch<DriverRequestItem[]>(
+    `/api/v1/admin/driver-requests${qs ? `?${qs}` : ""}`,
+    { method: "GET" }
+  );
+}
+
+export async function approveDriverRequest(
+  requestId: number
+): Promise<DriverRequestItem> {
+  return apiFetch<DriverRequestItem>(
+    `/api/v1/admin/driver-requests/${requestId}/approve`,
+    { method: "POST" }
+  );
+}
+
+export async function rejectDriverRequest(
+  requestId: number
+): Promise<DriverRequestItem> {
+  return apiFetch<DriverRequestItem>(
+    `/api/v1/admin/driver-requests/${requestId}/reject`,
+    { method: "POST" }
+  );
+}
+
+export async function listAdminUsers(search?: string): Promise<AdminUserItem[]> {
+  const params = new URLSearchParams();
+  if (search?.trim()) {
+    params.set("search", search.trim());
+  }
+  const qs = params.toString();
+  return apiFetch<AdminUserItem[]>(
+    `/api/v1/admin/users${qs ? `?${qs}` : ""}`,
+    { method: "GET" }
+  );
+}
+
+export async function blockAdminUser(userId: number): Promise<AdminUserItem> {
+  return apiFetch<AdminUserItem>(`/api/v1/admin/users/${userId}/block`, {
+    method: "POST",
+  });
+}
+
+export async function unblockAdminUser(userId: number): Promise<AdminUserItem> {
+  return apiFetch<AdminUserItem>(`/api/v1/admin/users/${userId}/unblock`, {
+    method: "POST",
+  });
+}
+
+export async function deleteAdminUser(
+  userId: number
+): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>(`/api/v1/admin/users/${userId}`, {
+    method: "DELETE",
+  });
+}

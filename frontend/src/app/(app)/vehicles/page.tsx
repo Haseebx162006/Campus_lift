@@ -6,8 +6,10 @@ import {
   ArrowRight,
   Car,
   CheckCircle2,
+  Clock,
   Pencil,
   Plus,
+  ShieldAlert,
   ShieldCheck,
   Trash2,
   Users,
@@ -17,15 +19,17 @@ import { useAuth } from "@/components/auth/AuthContext";
 import {
   createVehicle,
   deleteVehicle,
-  enableDriverMode,
+  getMyDriverRequest,
   listVehicles,
+  requestDriverApproval,
   updateVehicle,
+  type DriverRequestItem,
   type Vehicle,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 export default function VehiclesPage() {
-  const { user, setUser } = useAuth();
+  const { user } = useAuth();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,15 +50,23 @@ export default function VehiclesPage() {
   const [editSeats, setEditSeats] = useState(3);
   const [savingId, setSavingId] = useState<number | null>(null);
 
-  // Driver mode activation
-  const [enablingDriver, setEnablingDriver] = useState(false);
+  // Driver approval request
+  const [driverRequest, setDriverRequest] = useState<DriverRequestItem | null>(null);
+  const [driverNote, setDriverNote] = useState("");
+  const [submittingDriverRequest, setSubmittingDriverRequest] = useState(false);
 
   useEffect(() => {
     let active = true;
     async function load() {
       try {
-        const data = await listVehicles();
-        if (active) setVehicles(data);
+        const [data, req] = await Promise.all([
+          listVehicles(),
+          user && !user.can_drive ? getMyDriverRequest() : Promise.resolve(null),
+        ]);
+        if (active) {
+          setVehicles(data);
+          setDriverRequest(req);
+        }
       } catch (err) {
         if (active) {
           setError(err instanceof Error ? err.message : "Could not load vehicles.");
@@ -67,7 +79,7 @@ export default function VehiclesPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [user]);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -170,18 +182,25 @@ export default function VehiclesPage() {
     }
   }
 
-  async function handleEnableDriver() {
+  async function handleRequestDriverApproval() {
     setError(null);
     setSuccess(null);
-    setEnablingDriver(true);
+    setSubmittingDriverRequest(true);
     try {
-      const updatedUser = await enableDriverMode();
-      setUser(updatedUser);
-      setSuccess("Driver mode enabled! You can now publish rides.");
+      const created = await requestDriverApproval(driverNote);
+      setDriverRequest(created);
+      setDriverNote("");
+      setSuccess(
+        "Driver approval request submitted. An admin will review it shortly."
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not enable driver mode.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not submit driver approval request."
+      );
     } finally {
-      setEnablingDriver(false);
+      setSubmittingDriverRequest(false);
     }
   }
 
@@ -222,24 +241,65 @@ export default function VehiclesPage() {
       </div>
 
       {user && !user.can_drive && hasActiveVehicle && (
-        <div className="flex flex-col justify-between gap-4 rounded-2xl border-2 border-[#172a46] bg-[#fdf6c3] p-5 shadow-[4px_4px_0_#172a46] sm:flex-row sm:items-center">
-          <div>
-            <h2 className="font-display text-lg font-bold text-[#172a46]">
-              Ready to enable Driver Mode
-            </h2>
-            <p className="mt-1 text-sm text-[#3c5072]">
-              You have an active vehicle registered. Activate driver mode to start offering corridor rides.
+        <div className="flex flex-col justify-between gap-4 rounded-2xl border-2 border-[#172a46] bg-[#fdf6c3] p-5 shadow-[4px_4px_0_#172a46] md:flex-row md:items-center">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-lg font-bold text-[#172a46]">
+                {driverRequest?.status === "Pending"
+                  ? "Driver approval pending"
+                  : driverRequest?.status === "Rejected"
+                    ? "Driver request rejected"
+                    : "Ready to request Driver Mode"}
+              </h2>
+              {driverRequest?.status === "Pending" && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#9a5b06]/30 bg-[#fdf1d6] px-2.5 py-0.5 text-xs font-bold text-[#9a5b06]">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Awaiting Admin Approval</span>
+                </span>
+              )}
+              {driverRequest?.status === "Rejected" && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#c2343f]/30 bg-[#fce7e9] px-2.5 py-0.5 text-xs font-bold text-[#c2343f]">
+                  <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Rejected</span>
+                </span>
+              )}
+            </div>
+            <p className="text-sm text-[#3c5072]">
+              {driverRequest?.status === "Pending"
+                ? "Your driver verification request is in the admin review queue. You can offer rides once approved."
+                : driverRequest?.status === "Rejected"
+                  ? "Your previous driver request was rejected. You can add a note and re-submit for admin review."
+                  : "You have an active vehicle registered. Submit a request for admin approval to start offering corridor rides."}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleEnableDriver}
-            disabled={enablingDriver}
-            className="btn-press btn-primary-navy inline-flex h-11 shrink-0 items-center gap-2 rounded-xl bg-[#172a46] px-5 text-sm font-semibold text-white disabled:opacity-50"
-          >
-            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-            <span>{enablingDriver ? "Enabling..." : "Enable Driver Mode"}</span>
-          </button>
+
+          {driverRequest?.status !== "Pending" && (
+            <div className="flex w-full flex-col gap-2 sm:flex-row md:w-auto md:items-center">
+              <input
+                type="text"
+                maxLength={300}
+                placeholder="Optional note for admin..."
+                value={driverNote}
+                onChange={(e) => setDriverNote(e.target.value)}
+                className="h-11 w-full rounded-xl border border-[#b3cbe2] bg-white px-3.5 text-sm font-medium text-[#172a46] outline-none transition-colors focus:border-[#172a46] focus:ring-2 focus:ring-[#2563a8]/20 sm:w-56"
+              />
+              <button
+                type="button"
+                onClick={handleRequestDriverApproval}
+                disabled={submittingDriverRequest}
+                className="btn-press btn-primary-navy inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#172a46] px-5 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {submittingDriverRequest
+                    ? "Submitting..."
+                    : driverRequest?.status === "Rejected"
+                      ? "Re-submit Request"
+                      : "Request Driver Approval"}
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 

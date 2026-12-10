@@ -13,6 +13,7 @@ import {
   Menu,
   PlusCircle,
   Route,
+  ShieldCheck,
   TicketCheck,
   UserCircle2,
   X,
@@ -36,6 +37,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user, loading, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+
+  const navItems =
+    user?.role === "Admin"
+      ? [...NAV_ITEMS, { href: "/admin", label: "Admin", icon: ShieldCheck }]
+      : NAV_ITEMS;
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -81,7 +87,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
 
             <nav aria-label="App Navigation" className="hidden items-center gap-1 lg:flex">
-              {NAV_ITEMS.map((item) => {
+              {navItems.map((item) => {
                 const active =
                   pathname === item.href ||
                   (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"));
@@ -160,7 +166,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-label="Mobile App Navigation"
               className="mx-auto flex max-w-[1360px] flex-col gap-1.5 rounded-2xl border-2 border-[#172a46] bg-white p-3 shadow-[4px_4px_0_#172a46]"
             >
-              {NAV_ITEMS.map((item) => {
+              {navItems.map((item) => {
                 const active =
                   pathname === item.href ||
                   (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"));

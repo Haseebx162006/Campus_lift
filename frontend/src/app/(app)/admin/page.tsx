@@ -22,18 +22,19 @@ import type {
   AdminUserItem,
   DriverRequestItem,
 } from "@/components/admin/types";
+import {
+  approveDriverRequest,
+  blockAdminUser,
+  deleteAdminUser,
+  getAdminStats,
+  listAdminDriverRequests,
+  listAdminUsers,
+  rejectDriverRequest,
+  unblockAdminUser,
+} from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 type AdminTab = "requests" | "users";
-
-const INITIAL_STATS_STUB: AdminStats = {
-  total_users: 0,
-  active_users: 0,
-  blocked_users: 0,
-  total_drivers: 0,
-  pending_driver_requests: 0,
-  total_rides: 0,
-};
 
 export default function AdminPage() {
   const { user, loading: authLoading } = useAuth();
@@ -51,11 +52,15 @@ export default function AdminPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const fetchAdminData = useCallback(async () => {
-    // TODO: wire in api.ts (fetchAdminStats, listDriverRequests, listAdminUsers)
+    const [statsData, requestsData, usersData] = await Promise.all([
+      getAdminStats(),
+      listAdminDriverRequests(),
+      listAdminUsers(),
+    ]);
     return {
-      stats: INITIAL_STATS_STUB,
-      requests: [] as DriverRequestItem[],
-      users: [] as AdminUserItem[],
+      stats: statsData,
+      requests: requestsData,
+      users: usersData,
     };
   }, []);
 
@@ -81,6 +86,8 @@ export default function AdminPage() {
     if (authLoading || user?.role !== "Admin") return;
     let active = true;
     async function load() {
+      setLoading(true);
+      setError(null);
       try {
         const data = await fetchAdminData();
         if (!active) return;
@@ -95,6 +102,8 @@ export default function AdminPage() {
               : "Could not load admin console data."
           );
         }
+      } finally {
+        if (active) setLoading(false);
       }
     }
     load();
@@ -108,30 +117,16 @@ export default function AdminPage() {
     setFeedback(null);
     setBusyRequestId(requestId);
     try {
-      // TODO: wire in api.ts (approveDriverRequest(requestId))
+      const updated = await approveDriverRequest(requestId);
       setDriverRequests((prev) =>
-        prev.map((req) =>
-          req.request_id === requestId
-            ? {
-                ...req,
-                status: "Approved",
-                reviewed_at: new Date().toISOString(),
-              }
-            : req
+        prev.map((req) => (req.request_id === requestId ? updated : req))
+      );
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.user_id === updated.user_id ? { ...u, can_drive: true } : u
         )
       );
-      setStats((prev) =>
-        prev
-          ? {
-              ...prev,
-              total_drivers: prev.total_drivers + 1,
-              pending_driver_requests: Math.max(
-                0,
-                prev.pending_driver_requests - 1
-              ),
-            }
-          : prev
-      );
+      setStats(await getAdminStats());
       setFeedback("Driver request approved.");
     } catch (err) {
       setError(
@@ -147,29 +142,11 @@ export default function AdminPage() {
     setFeedback(null);
     setBusyRequestId(requestId);
     try {
-      // TODO: wire in api.ts (rejectDriverRequest(requestId))
+      const updated = await rejectDriverRequest(requestId);
       setDriverRequests((prev) =>
-        prev.map((req) =>
-          req.request_id === requestId
-            ? {
-                ...req,
-                status: "Rejected",
-                reviewed_at: new Date().toISOString(),
-              }
-            : req
-        )
+        prev.map((req) => (req.request_id === requestId ? updated : req))
       );
-      setStats((prev) =>
-        prev
-          ? {
-              ...prev,
-              pending_driver_requests: Math.max(
-                0,
-                prev.pending_driver_requests - 1
-              ),
-            }
-          : prev
-      );
+      setStats(await getAdminStats());
       setFeedback("Driver request rejected.");
     } catch (err) {
       setError(
@@ -184,27 +161,18 @@ export default function AdminPage() {
     setError(null);
     setFeedback(null);
     setBusyUserId(targetUser.user_id);
-    const nextActive = !targetUser.is_active;
     try {
-      // TODO: wire in api.ts (blockAdminUser / unblockAdminUser)
+      const updated = targetUser.is_active
+        ? await blockAdminUser(targetUser.user_id)
+        : await unblockAdminUser(targetUser.user_id);
       setUsers((prev) =>
-        prev.map((u) =>
-          u.user_id === targetUser.user_id ? { ...u, is_active: nextActive } : u
-        )
+        prev.map((u) => (u.user_id === targetUser.user_id ? updated : u))
       );
-      setStats((prev) =>
-        prev
-          ? {
-              ...prev,
-              active_users: prev.active_users + (nextActive ? 1 : -1),
-              blocked_users: prev.blocked_users + (nextActive ? -1 : 1),
-            }
-          : prev
-      );
+      setStats(await getAdminStats());
       setFeedback(
-        nextActive
-          ? `${targetUser.full_name} has been unblocked.`
-          : `${targetUser.full_name} has been blocked.`
+        updated.is_active
+          ? `${updated.full_name} has been unblocked.`
+          : `${updated.full_name} has been blocked.`
       );
     } catch (err) {
       setError(
@@ -219,28 +187,11 @@ export default function AdminPage() {
     setError(null);
     setFeedback(null);
     setBusyUserId(userId);
-    const removed = users.find((u) => u.user_id === userId);
     try {
-      // TODO: wire in api.ts (deleteAdminUser(userId))
+      await deleteAdminUser(userId);
       setUsers((prev) => prev.filter((u) => u.user_id !== userId));
-      setStats((prev) =>
-        prev
-          ? {
-              ...prev,
-              total_users: Math.max(0, prev.total_users - 1),
-              active_users: removed?.is_active
-                ? Math.max(0, prev.active_users - 1)
-                : prev.active_users,
-              blocked_users:
-                removed && !removed.is_active
-                  ? Math.max(0, prev.blocked_users - 1)
-                  : prev.blocked_users,
-              total_drivers: removed?.can_drive
-                ? Math.max(0, prev.total_drivers - 1)
-                : prev.total_drivers,
-            }
-          : prev
-      );
+      setDriverRequests((prev) => prev.filter((r) => r.user_id !== userId));
+      setStats(await getAdminStats());
       setFeedback("User account deleted.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete user.");
