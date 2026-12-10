@@ -10,15 +10,7 @@ def haversine_distance_m(
     latitude_b: float,
     longitude_b: float,
 ) -> float:
-    """
-    Calculate the straight-line surface distance in metres between two GPS
-    coordinates using the Haversine formula.
-
-    Step 1: Convert both latitude/longitude pairs from degrees to radians.
-    Step 2: Compute the central angle between the two points on a sphere of
-    radius 6,371,000 metres.
-    Step 3: Return the resulting arc distance in metres.
-    """
+    """Return straight-line surface distance in metres between two coordinates."""
     lat1_rad = math.radians(latitude_a)
     lon1_rad = math.radians(longitude_a)
     lat2_rad = math.radians(latitude_b)
@@ -38,10 +30,7 @@ def haversine_distance_m(
 
 
 def parse_wkt_linestring(wkt_text: str) -> list[tuple[float, float]]:
-    """
-    Convert a SQL Server WKT LINESTRING into a Python list of (latitude, longitude)
-    tuples.
-    """
+    """Parse WKT LINESTRING ('lon lat, ...') into a list of (lat, lon) tuples."""
     if not wkt_text:
         return []
 
@@ -71,14 +60,7 @@ def parse_wkt_linestring(wkt_text: str) -> list[tuple[float, float]]:
 
 
 def to_wkt_linestring(route_points: list[tuple[float, float]]) -> str:
-    """
-    Convert a list of (latitude, longitude) tuples into a SQL Server WKT
-    LINESTRING string ready for geography::STGeomFromText.
-
-    Consecutive duplicate points are skipped because SQL Server rejects degenerate
-    repeated vertices or single-point lines. Each coordinate is formatted in WKT
-    order as 'longitude latitude'.
-    """
+    """Format (lat, lon) points as a WKT LINESTRING, dropping consecutive duplicates."""
     unique_points: list[tuple[float, float]] = []
     for latitude, longitude in route_points:
         rounded_point = (round(latitude, 6), round(longitude, 6))
@@ -93,10 +75,7 @@ def to_wkt_linestring(route_points: list[tuple[float, float]]) -> str:
 
 
 def compute_cumulative_distances_m(route_points: list[tuple[float, float]]) -> list[float]:
-    """
-    Compute the running distance in metres from the start of a route to every
-    vertex along the polyline.
-    """
+    """Return cumulative distance in metres from route start to each vertex."""
     if not route_points:
         return []
 
@@ -115,13 +94,7 @@ def find_nearest_vertex(
     route_points: list[tuple[float, float]],
     target_point: tuple[float, float],
 ) -> tuple[int, float]:
-    """
-    Find the vertex on a route polyline that is closest to a given coordinate.
-
-    Scans every vertex in route_points using Haversine distance and returns a
-    (vertex_index, distance_m) tuple representing the closest point on the route
-    and how far away the target point is in metres.
-    """
+    """Return (vertex_index, distance_m) for the route vertex closest to target_point."""
     if not route_points:
         raise ValueError("Cannot find nearest vertex on an empty route.")
 
@@ -142,15 +115,7 @@ def simplify_polyline(
     route_points: list[tuple[float, float]],
     tolerance_m: float = 50.0,
 ) -> list[tuple[float, float]]:
-    """
-    Reduce the number of vertices in a route polyline while preserving its road
-    shape within a given metre tolerance using the Ramer-Douglas-Peucker algorithm.
-
-    Uses an explicit stack instead of recursion so long road geometries never hit
-    Python recursion limits. Perpendicular distances are approximated in metres using
-    local cosine-scaled latitude/longitude offsets, which is accurate for city and
-    inter-city distances while keeping the implementation simple and dependency-free.
-    """
+    """Simplify a polyline using Ramer-Douglas-Peucker within tolerance_m."""
     if len(route_points) <= 2 or tolerance_m <= 0:
         return list(route_points)
 
@@ -214,14 +179,7 @@ def densify_polyline(
     route_points: list[tuple[float, float]],
     step_distance_m: float = 250.0,
 ) -> list[tuple[float, float]]:
-    """
-    Insert evenly spaced intermediate points along any segment longer than
-    step_distance_m.
-
-    Used when building straight-line fallback routes (when an external routing API
-    is unreachable) so that vertex projection can still locate intermediate pickups
-    and drop-offs along long straight segments.
-    """
+    """Insert intermediate points along segments longer than step_distance_m."""
     if len(route_points) < 2 or step_distance_m <= 0:
         return list(route_points)
 

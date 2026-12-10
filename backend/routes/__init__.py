@@ -1,6 +1,17 @@
-from routes.matching import get_optional_searcher_id, router as matching_router
+from routes.auth import router as auth_router
+from routes.locations import router as locations_router
+from routes.matching import router as matching_router
+from routes.requests import router as requests_router
+from routes.rides import router as rides_router
+from routes.users import router as users_router
+from routes.vehicles import router as vehicles_router
 
 __all__ = [
-    "get_optional_searcher_id",
+    "auth_router",
+    "locations_router",
     "matching_router",
+    "requests_router",
+    "rides_router",
+    "users_router",
+    "vehicles_router",
 ]

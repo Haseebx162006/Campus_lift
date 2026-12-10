@@ -6,19 +6,15 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
-from Models.Location import Location
-from Models.Refreshtoken import RefreshToken
-from Models.Ride import Ride
-from Models.RidePassenger import RidePassenger
-from Models.RideRequest import RideRequest
-from Models.RideWaypoint import RideWaypoint
+import Models  # noqa: F401
 from Models.University import University
 from Models.User import User
 from Models.UserProfile import UserProfile
 from Models.Vehicle import Vehicle
+from core.deps import get_current_user
+from core.limiter import limiter
 from db.database import Base, get_db
 from main import app
-from routes.matching import get_optional_searcher_id
 from services.route_builder import build_route_linestring
 
 
@@ -30,10 +26,7 @@ COMSATS_LAHORE = (31.4010, 74.2095)
 
 @pytest.fixture(scope="module")
 def sql_server_session_factory():
-    """
-    Provision a clean CampusLift_Test SQL Server database for integration testing
-    by creating all SQLAlchemy tables, spatial indexes, and seeded sample rides.
-    """
+    """Create a clean CampusLift_Test SQL Server database for integration tests."""
     test_db_url_raw = os.getenv("TEST_DATABASE_URL")
     if test_db_url_raw:
         test_url = make_url(test_db_url_raw)
@@ -63,10 +56,7 @@ def sql_server_session_factory():
 
 @pytest.fixture(scope="module")
 def seeded_data(sql_server_session_factory):
-    """
-    Insert deterministic University, Driver, Vehicle, Location, and Ride fixtures
-    into SQL Server, including real GEOGRAPHY points and LINESTRING route_lines.
-    """
+    """Insert sample university, drivers, locations, and corridor rides."""
     session: Session = sql_server_session_factory()
     try:
         university = University(
@@ -74,27 +64,32 @@ def seeded_data(sql_server_session_factory):
             short_name="CUI Lahore",
             email_domain="cuilahore.edu.pk",
             city="Lahore",
-            is_active=1,
-            created_at="2026-12-01T00:00:00",
+            is_active=True,
         )
         session.add(university)
         session.flush()
 
         driver_ahmed = User(
+            university_id=university.university_id,
             email="ahmed@cuilahore.edu.pk",
-            hash_password="hashed_password_placeholder",
+            password_hash="hashed_password_placeholder",
+            role="Student",
             is_active=True,
             is_email_verified=True,
         )
         driver_bilal = User(
+            university_id=university.university_id,
             email="bilal@cuilahore.edu.pk",
-            hash_password="hashed_password_placeholder",
+            password_hash="hashed_password_placeholder",
+            role="Student",
             is_active=True,
             is_email_verified=True,
         )
         passenger_sara = User(
+            university_id=university.university_id,
             email="sara@cuilahore.edu.pk",
-            hash_password="hashed_password_placeholder",
+            password_hash="hashed_password_placeholder",
+            role="Student",
             is_active=True,
             is_email_verified=True,
         )
@@ -104,43 +99,46 @@ def seeded_data(sql_server_session_factory):
         session.add_all(
             [
                 UserProfile(
-                    user_id=driver_ahmed.id,
+                    user_id=driver_ahmed.user_id,
                     full_name="Ahmed Khan",
-                    phone_number="03001112233",
+                    phone="03001112233",
                     department="CS",
-                    average_rating=4.90,
-                    average_rating_count=12,
+                    can_drive=True,
+                    rating_avg=4.90,
+                    rating_count=12,
                 ),
                 UserProfile(
-                    user_id=driver_bilal.id,
+                    user_id=driver_bilal.user_id,
                     full_name="Bilal Raza",
-                    phone_number="03004445566",
+                    phone="03004445566",
                     department="SE",
-                    average_rating=4.20,
-                    average_rating_count=5,
+                    can_drive=True,
+                    rating_avg=4.20,
+                    rating_count=5,
                 ),
                 UserProfile(
-                    user_id=passenger_sara.id,
+                    user_id=passenger_sara.user_id,
                     full_name="Sara Ali",
-                    phone_number="03007778899",
+                    phone="03007778899",
                     department="EE",
+                    can_drive=False,
                 ),
             ]
         )
 
         vehicle_ahmed = Vehicle(
-            user_id=driver_ahmed.id,
-            vehicle_name="Toyota Corolla",
-            Vehicle_number="LEA-1234",
-            passenger_capacity=3,
-            is_active=1,
+            owner_id=driver_ahmed.user_id,
+            make_model="Toyota Corolla",
+            plate_number="LEA-1234",
+            passenger_seats=3,
+            is_active=True,
         )
         vehicle_bilal = Vehicle(
-            user_id=driver_bilal.id,
-            vehicle_name="Honda City",
-            Vehicle_number="LEA-5678",
-            passenger_capacity=3,
-            is_active=1,
+            owner_id=driver_bilal.user_id,
+            make_model="Honda City",
+            plate_number="LEA-5678",
+            passenger_seats=3,
+            is_active=True,
         )
         session.add_all([vehicle_ahmed, vehicle_bilal])
         session.flush()
@@ -150,7 +148,7 @@ def seeded_data(sql_server_session_factory):
                 text(
                     """
                     INSERT INTO dbo.locations
-                        (university_id, name, latitude_decimal, longitude_decimal, geo, is_campus)
+                        (university_id, name, latitude, longitude, geo, is_campus)
                     OUTPUT INSERTED.location_id
                     VALUES
                         (:univ_id, :name, :lat, :lon, geography::Point(:lat, :lon, 4326), :is_campus)
@@ -183,20 +181,19 @@ def seeded_data(sql_server_session_factory):
                 text(
                     """
                     INSERT INTO dbo.rides
-                        (driver_id, university_id, vehicle_id, origin_location_id,
+                        (driver_id, vehicle_id, origin_location_id,
                          destination_location_id, total_seats, departure_time,
-                         available_seats, price, status, route_line, route_distance_m,
-                         max_route_Detour_m)
+                         available_seats, price_per_seat, status, route_line, route_distance_m,
+                         max_detour_m)
                     OUTPUT INSERTED.ride_id
                     VALUES
-                        (:driver_id, :univ_id, :vehicle_id, :origin_id, :dest_id,
-                         3, :departure_time, :available_seats, :price, 'scheduled',
+                        (:driver_id, :vehicle_id, :origin_id, :dest_id,
+                         3, :departure_time, :available_seats, :price, 'Scheduled',
                          geography::STGeomFromText(:wkt, 4326), :distance_m, 3000)
                     """
                 ),
                 {
                     "driver_id": driver_id,
-                    "univ_id": university.university_id,
                     "vehicle_id": vehicle_id,
                     "origin_id": kasur_id,
                     "dest_id": comsats_id,
@@ -210,21 +207,21 @@ def seeded_data(sql_server_session_factory):
             return int(result.scalar_one())
 
         ahmed_ride_id = insert_ride(
-            driver_id=driver_ahmed.id,
+            driver_id=driver_ahmed.user_id,
             vehicle_id=vehicle_ahmed.vehicle_id,
             departure_time=base_departure,
             available_seats=2,
             price=250.0,
         )
         bilal_ride_id = insert_ride(
-            driver_id=driver_bilal.id,
+            driver_id=driver_bilal.user_id,
             vehicle_id=vehicle_bilal.vehicle_id,
             departure_time=base_departure,
             available_seats=2,
             price=250.0,
         )
         bilal_earlier_tie_ride_id = insert_ride(
-            driver_id=driver_bilal.id,
+            driver_id=driver_bilal.user_id,
             vehicle_id=vehicle_bilal.vehicle_id,
             departure_time=base_departure + timedelta(minutes=10),
             available_seats=2,
@@ -233,9 +230,11 @@ def seeded_data(sql_server_session_factory):
         session.commit()
 
         return {
-            "ahmed_id": driver_ahmed.id,
-            "bilal_id": driver_bilal.id,
-            "sara_id": passenger_sara.id,
+            "ahmed": driver_ahmed,
+            "ahmed_id": driver_ahmed.user_id,
+            "bilal_id": driver_bilal.user_id,
+            "sara": passenger_sara,
+            "sara_id": passenger_sara.user_id,
             "ahmed_ride_id": ahmed_ride_id,
             "bilal_ride_id": bilal_ride_id,
             "bilal_tie_later_ride_id": bilal_earlier_tie_ride_id,
@@ -247,10 +246,7 @@ def seeded_data(sql_server_session_factory):
 
 @pytest.fixture()
 def api_client(sql_server_session_factory, seeded_data):
-    """
-    Create a FastAPI TestClient wired to the SQL Server test session and a
-    default passenger user ID, resetting dependency overrides after each test.
-    """
+    """Configure TestClient with the test DB session and authenticated passenger."""
     def override_get_db():
         db = sql_server_session_factory()
         try:
@@ -258,19 +254,16 @@ def api_client(sql_server_session_factory, seeded_data):
         finally:
             db.close()
 
+    limiter.enabled = False
     app.dependency_overrides[get_db] = override_get_db
-    app.dependency_overrides[get_optional_searcher_id] = lambda: seeded_data["sara_id"]
+    app.dependency_overrides[get_current_user] = lambda: seeded_data["sara"]
     with TestClient(app) as client:
         yield client
     app.dependency_overrides.clear()
+    limiter.enabled = True
 
 
 def test_same_corridor_search_returns_ranked_matches_and_rounded_coords(api_client, seeded_data):
-    """
-    Verify Mustafaabad -> COMSATS Lahore matches the Kasur -> COMSATS corridor,
-    orders equal-score rides by higher driver rating first, and rounds endpoint
-    coordinates to 3 decimal places.
-    """
     response = api_client.post(
         "/api/v1/matching/search",
         json={
@@ -298,10 +291,6 @@ def test_same_corridor_search_returns_ranked_matches_and_rounded_coords(api_clie
 
 
 def test_opposite_direction_is_rejected(api_client):
-    """
-    Verify searching in reverse (COMSATS Lahore -> Mustafaabad) rejects rides
-    traveling toward COMSATS Lahore.
-    """
     response = api_client.post(
         "/api/v1/matching/search",
         json={
@@ -316,10 +305,6 @@ def test_opposite_direction_is_rejected(api_client):
 
 
 def test_off_route_chunian_pickup_is_rejected(api_client):
-    """
-    Verify a pickup in Chunian (~14 km off the Kasur-COMSATS route) is filtered
-    out by SQL Server STDistance and returns zero matches.
-    """
     response = api_client.post(
         "/api/v1/matching/search",
         json={
@@ -334,10 +319,6 @@ def test_off_route_chunian_pickup_is_rejected(api_client):
 
 
 def test_time_window_and_seat_filters_and_own_ride_exclusion(api_client, seeded_data):
-    """
-    Verify out-of-window departure (>30 min), insufficient available seats, and
-    the driver's own-ride exclusion filter all behave as specified.
-    """
     late_response = api_client.post(
         "/api/v1/matching/search",
         json={
@@ -362,7 +343,7 @@ def test_time_window_and_seat_filters_and_own_ride_exclusion(api_client, seeded_
     assert seats_response.status_code == 200
     assert seats_response.json()["count"] == 0
 
-    app.dependency_overrides[get_optional_searcher_id] = lambda: seeded_data["ahmed_id"]
+    app.dependency_overrides[get_current_user] = lambda: seeded_data["ahmed"]
     own_ride_response = api_client.post(
         "/api/v1/matching/search",
         json={
@@ -378,9 +359,6 @@ def test_time_window_and_seat_filters_and_own_ride_exclusion(api_client, seeded_
 
 
 def test_identical_pickup_and_dropoff_returns_validation_error(api_client):
-    """
-    Verify searching with identical pickup and drop-off coordinates returns HTTP 422.
-    """
     response = api_client.post(
         "/api/v1/matching/search",
         json={

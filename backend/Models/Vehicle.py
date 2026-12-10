@@ -1,26 +1,36 @@
-# This is the class of a vehicle and is used to store information about the vehicle
-# There is One to many relationship between the vehicle and the user class. A user can have multiple vehicles but a vehicle can only belong to one user.
-
-
 from sqlalchemy import (
-    DateTime,
+    Boolean,
+    CheckConstraint,
+    Column,
+    ForeignKey,
+    Identity,
+    Index,
     Integer,
     String,
     Unicode,
-    Column,
-    ForeignKey)
+    text,
+)
+from sqlalchemy.dialects.mssql import TINYINT
 
 from db.database import Base
-
 
 
 class Vehicle(Base):
     __tablename__ = "vehicles"
 
-    vehicle_id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False) # this is the owner of the vehicle
-    vehicle_name =Column(Unicode(100), nullable=False)
-    Vehicle_number = Column(String(20), nullable=False, unique=True)
-    passenger_capacity = Column(Integer, nullable=False)
-    is_active = Column(Integer, default=1) # 1 means active and 0 means inactive
-    
+    vehicle_id = Column(Integer, Identity(), primary_key=True, index=True)
+    owner_id = Column(
+        Integer,
+        ForeignKey("users.user_id", ondelete="NO ACTION"),
+        nullable=False,
+    )
+    make_model = Column(Unicode(50), nullable=False)
+    color = Column(Unicode(30), nullable=True)
+    plate_number = Column(String(15), nullable=False, unique=True)
+    passenger_seats = Column(TINYINT, nullable=False)
+    is_active = Column(Boolean, nullable=False, default=True, server_default=text("1"))
+
+    __table_args__ = (
+        CheckConstraint("passenger_seats BETWEEN 1 AND 8", name="ck_vehicles_passenger_seats"),
+        Index("ix_vehicles_owner", "owner_id"),
+    )

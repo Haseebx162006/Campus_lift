@@ -36,9 +36,7 @@ class MatchEvaluation:
 
 
 def clamp_between_zero_and_one(value: float) -> float:
-    """
-    Restrict a floating-point component score to the closed interval [0.0, 1.0].
-    """
+    """Clamp value into [0.0, 1.0]."""
     if value < 0.0:
         return 0.0
     if value > 1.0:
@@ -54,15 +52,7 @@ def calculate_compatibility_score(
     estimated_detour_m: float,
     config: MatchingConfig = MatchingConfig(),
 ) -> float:
-    """
-    Compute the 0 to 100 compatibility score for a ride match from the five
-    blueprint components.
-
-    Each component is normalized to [0.0, 1.0] and clamped: pickup distance (30%),
-    drop-off distance (15%), route overlap ratio (25%), departure time difference
-    (20%), and estimated driver detour (10%). The weighted sum is scaled to 0-100
-    and rounded to two decimal places.
-    """
+    """Compute weighted 0-100 compatibility score from the five route metrics."""
     pickup_component = clamp_between_zero_and_one(
         1.0 - (pickup_distance_m / config.max_pickup_distance_m)
     )
@@ -97,19 +87,7 @@ def evaluate_candidate_route(
     ride_distance_m: int | None = None,
     config: MatchingConfig = MatchingConfig(),
 ) -> MatchEvaluation | None:
-    """
-    Run Stage-2 geometric filtering and compatibility scoring on a single
-    candidate ride.
-
-    First projects the passenger's pickup and drop-off coordinates onto the
-    nearest vertices of the driver's route polyline and rejects the ride if
-    either offset exceeds the distance thresholds or if pickup does not precede
-    drop-off along the route. Next checks that the shared route overlap is at
-    least 60% of the passenger's direct trip, that the estimated leave-and-rejoin
-    detour stays within min(ride_max_detour_m, 10% of route length), and that
-    the departure difference is within max_time_difference_minutes. Returns a
-    MatchEvaluation when all hard filters pass, or None when rejected.
-    """
+    """Filter and score one candidate ride against pickup, drop-off, overlap, detour, and time."""
     if len(route_points) < 2:
         return None
 

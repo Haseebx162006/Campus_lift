@@ -12,13 +12,7 @@ from schemas.matching import (
 
 
 def normalize_to_naive_utc(timestamp: datetime) -> datetime:
-    """
-    Convert an incoming datetime to a timezone-naive UTC datetime.
-
-    SQL Server DATETIME2 columns store UTC timestamps without timezone offsets,
-    so normalizing incoming timestamps avoids aware-versus-naive comparison errors
-    in Python and keeps SQL window bounds accurate.
-    """
+    """Normalize aware datetimes to naive UTC for SQL Server DATETIME2 comparison."""
     if timestamp.tzinfo is None:
         return timestamp
     return timestamp.astimezone(timezone.utc).replace(tzinfo=None)
@@ -30,17 +24,7 @@ def find_matching_rides(
     searcher_id: int | None = None,
     config: MatchingConfig = MatchingConfig(),
 ) -> list[MatchResultItem]:
-    """
-    Run the complete two-stage Route Matching Engine for a passenger search.
-
-    Stage 1 queries SQL Server using spatial STDistance, time window, and seat
-    filters to fetch up to 50 candidate rides. Stage 2 evaluates every candidate's
-    polyline in Python to enforce direction, >= 60% route overlap, and detour
-    limits, scores passing matches from 0 to 100, sorts by score descending
-    (breaking ties by higher driver rating and earlier departure), rounds
-    endpoint coordinates to 3 decimal places for location privacy, and returns
-    at most 20 matches.
-    """
+    """Run Stage-1 SQL prefilter and Stage-2 Python scoring, returning up to 20 ranked matches."""
     desired_departure_utc = normalize_to_naive_utc(search_request.desired_departure)
     pickup_point = (search_request.pickup.latitude, search_request.pickup.longitude)
     dropoff_point = (search_request.dropoff.latitude, search_request.dropoff.longitude)

@@ -38,14 +38,7 @@ def fetch_spatial_candidates(
     config: MatchingConfig = MatchingConfig(),
     searcher_id: int | None = None,
 ) -> list[CandidateRideRow]:
-    """
-
-    Uses SQL Server GEOGRAPHY STDistance filters for pickup and drop-off points,
-    scheduled status, available seats, and the departure time window to quickly
-    narrow all rides down to at most config.max_candidates rows. Exports each
-    candidate's route_line via STAsText() along with driver profile and endpoint
-    summary columns in a single parameterized SQL query.
-    """
+    """Query SQL Server for candidate rides near pickup and drop-off points."""
     window_start = desired_departure_utc - timedelta(minutes=config.max_time_difference_minutes)
     window_end = desired_departure_utc + timedelta(minutes=config.max_time_difference_minutes)
 
@@ -55,25 +48,25 @@ def fetch_spatial_candidates(
             r.ride_id,
             r.driver_id,
             COALESCE(up.full_name, u.email) AS driver_name,
-            CAST(up.average_rating AS FLOAT) AS driver_rating,
+            CAST(up.rating_avg AS FLOAT) AS driver_rating,
             r.departure_time,
             r.available_seats,
-            CAST(r.price AS FLOAT) AS price_per_seat,
+            CAST(r.price_per_seat AS FLOAT) AS price_per_seat,
             r.route_distance_m,
-            r.max_route_Detour_m AS max_detour_m,
+            r.max_detour_m,
             r.route_line.STAsText() AS route_wkt,
             lo.name AS origin_name,
-            CAST(lo.latitude_decimal AS FLOAT) AS origin_latitude,
-            CAST(lo.longitude_decimal AS FLOAT) AS origin_longitude,
+            CAST(lo.latitude AS FLOAT) AS origin_latitude,
+            CAST(lo.longitude AS FLOAT) AS origin_longitude,
             ld.name AS destination_name,
-            CAST(ld.latitude_decimal AS FLOAT) AS destination_latitude,
-            CAST(ld.longitude_decimal AS FLOAT) AS destination_longitude
+            CAST(ld.latitude AS FLOAT) AS destination_latitude,
+            CAST(ld.longitude AS FLOAT) AS destination_longitude
         FROM dbo.rides r
-        JOIN dbo.users u ON u.id = r.driver_id
+        JOIN dbo.users u ON u.user_id = r.driver_id
         LEFT JOIN dbo.user_profiles up ON up.user_id = r.driver_id
         JOIN dbo.locations lo ON lo.location_id = r.origin_location_id
         JOIN dbo.locations ld ON ld.location_id = r.destination_location_id
-        WHERE r.status = 'scheduled'
+        WHERE r.status = 'Scheduled'
           AND r.available_seats >= :seats_requested
           AND r.departure_time BETWEEN :window_start AND :window_end
           AND r.route_line IS NOT NULL

@@ -32,17 +32,7 @@ def build_route_linestring(
     timeout_seconds: float = 3.0,
     simplify_tolerance_m: float = 50.0,
 ) -> RouteGeometryResult:
-    """
-    Build a simplified road LINESTRING and total distance for a ride at creation time.
-
-    Takes an ordered list of (latitude, longitude) points starting at the ride
-    origin, passing through any intermediate waypoints, and ending at the ride
-    destination. When an OSRM routing URL is configured and reachable, fetches the
-    real driving geometry and simplifies it to ~50 metres tolerance so SQL Server
-    storage and Stage-2 scoring stay fast. If OSRM is unconfigured or fails, logs
-    the fallback and generates straight segments densified every 250 metres so
-    nearest-vertex matching still works along long segments.
-    """
+    """Build a simplified road LINESTRING via OSRM, or fall back to densified straight segments."""
     if len(route_waypoints) < 2:
         raise ValueError("At least an origin and a destination point are required.")
 

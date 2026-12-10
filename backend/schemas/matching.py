@@ -17,12 +17,7 @@ class MatchSearchRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_distinct_pickup_and_dropoff(self) -> "MatchSearchRequest":
-        """
-        Ensure the passenger's pickup and drop-off locations are not the same point.
-
-        Rejects degenerate searches where pickup and drop-off are closer than 50
-        metres so overlap division never operates on a zero-length trip.
-        """
+        """Reject searches where pickup and drop-off are under 50 metres apart."""
         trip_distance_m = haversine_distance_m(
             self.pickup.latitude,
             self.pickup.longitude,

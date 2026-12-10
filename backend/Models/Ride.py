@@ -22,19 +22,34 @@ class Ride(Base):
     __tablename__ = "rides"
 
     ride_id = Column(Integer, Identity(), primary_key=True, index=True)
-    driver_id = Column(Integer, ForeignKey("users.id", ondelete="NO ACTION"), nullable=False)
-    university_id = Column(Integer, ForeignKey("universities.university_id", ondelete="NO ACTION"), nullable=False)
-    vehicle_id = Column(Integer, ForeignKey("vehicles.vehicle_id", ondelete="NO ACTION"), nullable=False)
-    origin_location_id = Column(Integer, ForeignKey("locations.location_id", ondelete="NO ACTION"), nullable=False)
-    destination_location_id = Column(Integer, ForeignKey("locations.location_id", ondelete="NO ACTION"), nullable=False)
-    total_seats = Column(TINYINT, nullable=False)
+    driver_id = Column(
+        Integer,
+        ForeignKey("users.user_id", ondelete="NO ACTION"),
+        nullable=False,
+    )
+    vehicle_id = Column(
+        Integer,
+        ForeignKey("vehicles.vehicle_id", ondelete="NO ACTION"),
+        nullable=False,
+    )
+    origin_location_id = Column(
+        Integer,
+        ForeignKey("locations.location_id", ondelete="NO ACTION"),
+        nullable=False,
+    )
+    destination_location_id = Column(
+        Integer,
+        ForeignKey("locations.location_id", ondelete="NO ACTION"),
+        nullable=False,
+    )
     departure_time = Column(DATETIME2(precision=0), nullable=False)
+    total_seats = Column(TINYINT, nullable=False)
     available_seats = Column(TINYINT, nullable=False)
-    price = Column(DECIMAL(8, 2), nullable=False)
-    status = Column(String(255), nullable=False, server_default="scheduled")
+    price_per_seat = Column(DECIMAL(8, 2), nullable=False)
+    status = Column(String(12), nullable=False, server_default="Scheduled")
     route_line = deferred(Column(Geography(), nullable=True))
     route_distance_m = Column(Integer, nullable=True)
-    max_route_Detour_m = Column(Integer, nullable=False, server_default=text("3000"))
+    max_detour_m = Column(Integer, nullable=False, server_default=text("3000"))
     row_version = Column(ROWVERSION, FetchedValue())
     created_at = Column(
         DATETIME2(precision=3),
@@ -45,33 +60,33 @@ class Ride(Base):
     __table_args__ = (
         CheckConstraint(
             "destination_location_id <> origin_location_id",
-            name="ck_rides_location",
+            name="ck_rides_route",
         ),
         CheckConstraint(
             "available_seats <= total_seats",
-            name="ck_availibilty_Seats",
+            name="ck_rides_seats",
         ),
         CheckConstraint(
             "total_seats BETWEEN 1 AND 8",
-            name="ck_total_seats_capacity",
+            name="ck_rides_total_seats",
         ),
         CheckConstraint(
-            "price >= 0",
-            name="ck_price_validation",
+            "price_per_seat >= 0",
+            name="ck_rides_price",
         ),
         CheckConstraint(
-            "status IN ('scheduled','in_progress','completed','cancelled')",
-            name="ck_status_validation",
+            "status IN ('Scheduled','InProgress','Completed','Cancelled')",
+            name="ck_rides_status",
         ),
         CheckConstraint(
-            "max_route_Detour_m BETWEEN 0 AND 15000",
-            name="ck_max_route_detour",
+            "max_detour_m BETWEEN 0 AND 15000",
+            name="ck_rides_detour",
         ),
         Index(
             "ix_ride_search",
             departure_time,
             mssql_include=["available_seats", "driver_id"],
-            mssql_where=text("status = 'scheduled' AND available_seats > 0"),
+            mssql_where=text("status = 'Scheduled'"),
         ),
         Index("ix_rides_driver_departure", driver_id, departure_time.desc()),
     )
@@ -86,5 +101,5 @@ class Ride(Base):
 event.listen(
     Ride.__table__,
     "after_create",
-    DDL("CREATE SPATIAL INDEX six_rides_route ON rides(route_line)").execute_if(dialect="mssql"),
+    DDL("CREATE SPATIAL INDEX six_rides_route ON rides(route_line) USING GEOGRAPHY_AUTO_GRID").execute_if(dialect="mssql"),
 )

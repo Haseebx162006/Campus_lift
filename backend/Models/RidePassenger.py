@@ -1,13 +1,13 @@
 from sqlalchemy import (
-    Column,
-    Integer,
-    Identity,
-    DECIMAL,
-    String,
-    text,
     CheckConstraint,
+    Column,
+    DECIMAL,
     ForeignKeyConstraint,
+    Identity,
+    Integer,
+    String,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.mssql import DATETIME2, TINYINT
 
@@ -21,11 +21,14 @@ class RidePassenger(Base):
     request_id = Column(Integer, nullable=False, unique=True)
     ride_id = Column(Integer, nullable=False)
     passenger_id = Column(Integer, nullable=False)
-
     seats_booked = Column(TINYINT, nullable=False)
-    fare_amount = Column(DECIMAL(8, 2), nullable=True)
+    fare_amount = Column(DECIMAL(8, 2), nullable=False)
     status = Column(String(10), nullable=False, server_default="Confirmed")
-    confirmed_at = Column(DATETIME2(precision=3), nullable=False, server_default=text("SYSUTCDATETIME()"))
+    confirmed_at = Column(
+        DATETIME2(precision=3),
+        nullable=False,
+        server_default=text("SYSUTCDATETIME()"),
+    )
     cancelled_at = Column(DATETIME2(precision=3), nullable=True)
 
     __table_args__ = (
@@ -35,9 +38,9 @@ class RidePassenger(Base):
             name="fk_ride_passenger_request",
         ),
         UniqueConstraint("ride_id", "passenger_id", name="uq_ride_passenger"),
-        CheckConstraint("seats_booked BETWEEN 1 AND 4", name="ck_seats_booked"),
+        CheckConstraint("seats_booked BETWEEN 1 AND 4", name="ck_ride_passengers_seats"),
         CheckConstraint(
             "status IN ('Confirmed','Cancelled','NoShow','Completed')",
-            name="ck_ride_passenger_status",
+            name="ck_ride_passengers_status",
         ),
     )

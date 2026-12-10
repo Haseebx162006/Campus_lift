@@ -20,10 +20,7 @@ local_session = sessionmaker(
 
 
 def get_db():
-    """
-    Provide a database session for each FastAPI request and ensure it closes
-    after the request finishes.
-    """
+    """Yield a database session and close it after the request."""
     db = local_session()
     try:
         yield db
