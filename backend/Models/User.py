@@ -1,11 +1,14 @@
 import enum
 
 from sqlalchemy import (
-    DateTime,
-    Integer,
-    String, 
     Boolean,
-    Column,Enum
+    Column,
+    DateTime,
+    Enum,
+    Index,
+    Integer,
+    String,
+    text,
 )
 from datetime import datetime
 from db.database import Base
@@ -29,4 +32,13 @@ class User(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     mobile_number = Column(String(20), nullable=True)
-    cnic = Column(String(20),unique=True, nullable=True)    
+    cnic = Column(String(20), nullable=True)
+
+    __table_args__ = (
+        Index(
+            "uq_users_cnic",
+            "cnic",
+            unique=True,
+            mssql_where=text("cnic IS NOT NULL"),
+        ),
+    )
