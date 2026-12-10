@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { FirstVisitPreloader } from "@/components/landing/FirstVisitPreloader";
 import { HeroSection } from "@/components/landing/HeroSection";
 import { CorridorStagesSection } from "@/components/landing/CorridorStagesSection";
 import { MatchingEngineSection } from "@/components/landing/MatchingEngineSection";
@@ -13,6 +14,7 @@ export default function HomePage() {
 
   return (
     <main className="min-h-screen bg-[#ffffff] text-[#172a46]">
+      <FirstVisitPreloader />
       <HeroSection activeRouteId={selectedRoute.id} />
       <CorridorStagesSection />
       <MatchingEngineSection
