@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T14:12:00Z",
+  "title": "Design System: CampusLift (Examify Palette)",
+  "extensions": {
+    "colorMeta": {
+      "paper-bg": {
+        "role": "neutral",
+        "displayName": "Paper White & Grid",
+        "canonical": "#ffffff",
+        "tonalRamp": ["#ffffff", "#f2f7fc", "#e3eff9"]
+      },
+      "ink-navy": {
+        "role": "primary",
+        "displayName": "Deep Slate Navy",
+        "canonical": "#172a46",
+        "tonalRamp": ["#172a46", "#3c5072", "#0f1a2b"]
+      },
+      "highlighter-yellow": {
+        "role": "accent",
+        "displayName": "Marker Highlight Yellow",
+        "canonical": "#f7e64a",
+        "tonalRamp": ["#f7e64a", "#fdf6c3", "#e8d93f"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display Canopy", "purpose": "Interactive follower headline." },
+      "heading": { "displayName": "Section Heading", "purpose": "Primary section titles." },
+      "body": { "displayName": "Editorial Copy", "purpose": "Readable paragraphs and controls." }
+    },
+    "shadows": [
+      { "name": "card-offset", "value": "6px 6px 0 #172a46", "purpose": "Ink-bordered container lift." },
+      { "name": "paper-soft", "value": "0 6px 18px -8px rgba(23,42,70,0.18)", "purpose": "Subtle lifted controls." }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Button press feedback and hover transitions."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Navy Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary action trigger in #172a46 with #ffffff label.",
+      "html": "<button class=\"cl-btn-primary\">Find a Ride -&gt;</button>",
+      "css": ".cl-btn-primary { background: #172a46; color: #ffffff; border: 0; border-radius: 12px; height: 44px; padding: 0 20px; font-weight: 600; font-size: 14px; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 180ms; } .cl-btn-primary:hover { background: #213a60; } .cl-btn-primary:active { transform: scale(0.97); }"
+    },
+    {
+      "name": "Highlighter CTA Pill",
+      "kind": "button",
+      "refersTo": "button-highlight",
+      "description": "Highlighted yellow action button matching Examify Sign in trigger.",
+      "html": "<button class=\"cl-btn-hl\">Join @cuilahore -&gt;</button>",
+      "css": ".cl-btn-hl { background: #f7e64a; color: #172a46; border: 0; border-radius: 8px; height: 40px; padding: 0 16px; font-weight: 700; font-size: 14px; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 180ms; } .cl-btn-hl:hover { background: #eee03b; } .cl-btn-hl:active { transform: scale(0.97); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Examify Graph-Paper & Ink Broadsheet System",
+    "overview": "Adapts the exact light paper grid (#ffffff / #e3eff9 / #e04f5f), deep ink (#172a46), yellow highlighter accents (#f7e64a), and verified status greens (#1d7a46) onto the CampusLift surface-monograph layout.",
+    "keyCharacteristics": [
+      "Ruled #ffffff paper ground with subtle 24px #e3eff9 grid and #e04f5f margin rule",
+      "Interactive character-lift SplitText canopy with smooth cursor-follower word pill",
+      "Unified icon language from Examify across navigation, pipeline steps, scoring, and domain gate"
+    ],
+    "rules": [
+      {
+        "name": "Ink Border Lift Rule",
+        "body": "Analytical cards use 2px #172a46 ink borders with crisp 6px offset ink shadows over soft blue-tinted #f2f7fc bands.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do preserve exact #172a46 ink and #f7e64a highlighter tokens across yellow highlights and dark navy sections.",
+      "Do keep cursor-follower pills pointer-events-none and disabled on touch/reduced motion."
+    ],
+    "donts": [
+      "Don't use off-palette neon yellows (#f8f83d) or electric cobalts (#094ad2) now superseded by the Examify palette."
+    ]
+  }
+}

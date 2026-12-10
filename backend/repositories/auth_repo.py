@@ -53,20 +53,21 @@ def create_user_with_profile(
     university_id: int,
     email: str,
     password_hash: str,
-    verification_token_hash: str,
-    verification_expires_at: datetime,
     full_name: str,
     phone: str | None,
     university_id_number: str | None,
     department: str | None,
+    is_email_verified: bool = True,
+    verification_token_hash: str | None = None,
+    verification_expires_at: datetime | None = None,
 ) -> User:
-    """Insert a new unverified User and UserProfile in the current transaction."""
+    """Insert a new User and UserProfile in the current transaction."""
     user = User(
         university_id=university_id,
         email=email,
         password_hash=password_hash,
         role="Student",
-        is_email_verified=False,
+        is_email_verified=is_email_verified,
         verification_token_hash=verification_token_hash,
         verification_expires_at=verification_expires_at,
         is_active=True,

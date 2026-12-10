@@ -106,7 +106,7 @@ def test_non_cui_email_domains_are_rejected(auth_client):
 
 
 def test_register_verify_login_refresh_reuse_and_logout_flow(auth_client):
-    client, sent_tokens = auth_client
+    client, _ = auth_client
     email = "sp23-bcs-001@cuilahore.edu.pk"
     password = "StrongPassword123!"
 
@@ -120,19 +120,6 @@ def test_register_verify_login_refresh_reuse_and_logout_flow(auth_client):
         },
     )
     assert reg_res.status_code == 201
-    assert len(sent_tokens) == 1
-
-    unverified_login = client.post(
-        "/api/v1/auth/login",
-        json={"email": email, "password": password},
-    )
-    assert unverified_login.status_code == 403
-
-    bad_verify = client.post("/api/v1/auth/verify-email", json={"token": "invalid-token-12345"})
-    assert bad_verify.status_code == 400
-
-    verify_res = client.post("/api/v1/auth/verify-email", json={"token": sent_tokens[0]})
-    assert verify_res.status_code == 200
 
     login_res = client.post(
         "/api/v1/auth/login",
@@ -192,7 +179,6 @@ def test_lockout_and_driver_enablement_and_logout_all(auth_client, auth_session_
         "/api/v1/auth/register",
         json={"email": email, "password": password, "full_name": "Ali Hassan"},
     )
-    client.post("/api/v1/auth/verify-email", json={"token": sent_tokens[-1]})
 
     for _ in range(5):
         wrong_res = client.post(

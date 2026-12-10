@@ -54,7 +54,7 @@ def send_verification_email(to_email: str, raw_token: str) -> None:
 
 
 def register_user(db: Session, payload: RegisterRequest) -> str:
-    """Register a new @cuilahore.edu.pk user and send an email verification token."""
+    """Register a new @cuilahore.edu.pk user for immediate password login."""
     settings = get_settings()
     email = normalize_email(payload.email)
     if not is_allowed_university_email(email):
@@ -79,24 +79,19 @@ def register_user(db: Session, payload: RegisterRequest) -> str:
             detail="An account with this email already exists.",
         )
 
-    raw_token = generate_random_token()
-    expires_at = utcnow_naive() + timedelta(hours=settings.verification_token_expire_hours)
-
     auth_repo.create_user_with_profile(
         db,
         university_id=university.university_id,
         email=email,
         password_hash=hash_password(payload.password),
-        verification_token_hash=hash_token(raw_token),
-        verification_expires_at=expires_at,
         full_name=payload.full_name,
         phone=payload.phone,
         university_id_number=payload.university_id_number,
         department=payload.department,
+        is_email_verified=True,
     )
     db.commit()
-    send_verification_email(email, raw_token)
-    return raw_token
+    return ""
 
 
 def verify_email_token(db: Session, raw_token: str) -> None:
@@ -189,12 +184,6 @@ def login_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
-        )
-
-    if not user.is_email_verified:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Please verify your email before logging in.",
         )
 
     profile = auth_repo.get_user_profile(db, user.user_id)

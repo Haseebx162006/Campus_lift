@@ -1,0 +1,128 @@
+@import "tailwindcss";
+@import "./fonts.css";
+@import "./scaffold.css";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* Exact palette extracted from Examify (examguard-28zl.onrender.com) */
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f2f7fc;
+  --ink: #172a46;
+  --ink-2: #3c5072;
+  --muted: #5a6a84;
+  --line: #d6e8f5;
+  --line-strong: #b3cbe2;
+  --accent: #172a46;
+  --accent-ink: #ffffff;
+  --accent-soft: #fdf6c3;
+  --hl: #f7e64a;
+  --hl-ink: #172a46;
+  --hl-wash: #f7e64a;
+  --margin: #e04f5f;
+  --grid: #e3eff9;
+  --info: #2563a8;
+  --info-soft: #e5effa;
+  --ok: #1d7a46;
+  --ok-soft: #e1f3e8;
+  --warn: #9a5b06;
+  --warn-soft: #fdf1d6;
+  --danger: #c2343f;
+  --danger-soft: #fce7e9;
+  --shadow-paper: 0 1px 0 rgba(23, 42, 70, 0.06), 0 6px 18px -8px rgba(23, 42, 70, 0.18);
+  --shadow-lift: 0 2px 0 rgba(23, 42, 70, 0.08), 0 14px 28px -12px rgba(23, 42, 70, 0.28);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-ink);
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--ink);
+  --muted-foreground: var(--muted);
+  --accent-foreground: var(--accent-ink);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--info);
+  --radius: 0.75rem;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: "Tuffy", system-ui, -apple-system, sans-serif;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--hl);
+  color: var(--hl-ink);
+}
+
+.font-display {
+  font-family: "Red Hat Text", system-ui, -apple-system, sans-serif;
+}
+
+.paper-grid {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: -1px -1px;
+}
+
+.hl-mark {
+  background-image: linear-gradient(
+    transparent 56%,
+    var(--hl-wash) 56%,
+    var(--hl-wash) 92%,
+    transparent 92%
+  );
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  background-repeat: no-repeat;
+  border-radius: 3px;
+  padding: 0 0.14em;
+}
+
+.btn-press {
+  transition: transform 160ms var(--ease-out), background-color 180ms var(--ease-out), border-color 180ms var(--ease-out), color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+}
+
+.btn-press:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary-navy:hover {
+    background-color: #213a60;
+    box-shadow: var(--shadow-lift);
+  }
+  .btn-outline-paper:hover {
+    background-color: var(--surface-2);
+    border-color: var(--ink);
+  }
+  .btn-hl-yellow:hover {
+    background-color: #eee03b;
+    box-shadow: var(--shadow-paper);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-press,
+  * {
+    scroll-behavior: auto !important;
+  }
+}

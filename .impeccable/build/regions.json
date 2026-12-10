@@ -1,0 +1,68 @@
+{
+  "allowUncovered": true,
+  "regions": [
+    {
+      "id": "brand-mark",
+      "kind": "chrome",
+      "pixelBox": { "x": 38, "y": 40, "w": 176, "h": 34 },
+      "note": "Four-square cobalt icon paired with CampusLift wordmark"
+    },
+    {
+      "id": "nav-links",
+      "kind": "text",
+      "pixelBox": { "x": 512, "y": 44, "w": 324, "h": 26 },
+      "note": "Four top navigation links: Corridors, Matching, Safety, Access"
+    },
+    {
+      "id": "nav-join-cta",
+      "kind": "control",
+      "pixelBox": { "x": 1126, "y": 34, "w": 178, "h": 44 },
+      "note": "Outlined cobalt pill button Join @cuilahore with arrow"
+    },
+    {
+      "id": "hero-headline",
+      "kind": "text",
+      "container": true,
+      "pixelBox": { "x": 40, "y": 144, "w": 1266, "h": 216 },
+      "note": "Full-width bold electric cobalt uppercase canopy headline CORRIDOR MATCHED FOR COMSATS LAHORE"
+    },
+    {
+      "id": "gateway-corridor",
+      "kind": "plate",
+      "codeDrawn": true,
+      "pixelBox": { "x": 420, "y": 374, "w": 496, "h": 374 },
+      "note": "Central borderless 3D cobalt stippled COMSATS Lahore archway and elevated swept commuter overpass sculpture fading into neon yellow ground"
+    },
+    {
+      "id": "hero-body",
+      "kind": "text",
+      "pixelBox": { "x": 34, "y": 592, "w": 324, "h": 58 },
+      "note": "Lower-left concise dark ink subtitle explaining verified university carpools"
+    },
+    {
+      "id": "route-selector",
+      "kind": "control",
+      "pixelBox": { "x": 38, "y": 670, "w": 224, "h": 48 },
+      "note": "Lower-left outlined pill pickup town and 07:30 AM selector"
+    },
+    {
+      "id": "find-ride-cta",
+      "kind": "control",
+      "pixelBox": { "x": 270, "y": 670, "w": 138, "h": 48 },
+      "note": "Lower-left solid electric cobalt pill CTA Find a Ride with arrow"
+    },
+    {
+      "id": "hero-telemetry-copy",
+      "kind": "text",
+      "pixelBox": { "x": 910, "y": 678, "w": 400, "h": 24 },
+      "note": "Lower-right spatial matching telemetry summary line"
+    },
+    {
+      "id": "hero-telemetry-rail",
+      "kind": "chrome",
+      "pixelBox": { "x": 918, "y": 704, "w": 388, "h": 16 },
+      "note": "Lower-right thin cobalt hairline track and stage node marker"
+    }
+  ],
+  "draft": false
+}

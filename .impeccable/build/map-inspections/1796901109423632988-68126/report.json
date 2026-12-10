@@ -1,0 +1,561 @@
+{
+  "tool": "comp-spec inspect-map",
+  "version": 1,
+  "referenceOnly": true,
+  "stateChanged": false,
+  "comp": ".impeccable/mocks/decision/surface-monograph.png",
+  "compSize": {
+    "width": 1344,
+    "height": 756
+  },
+  "inputRegionCount": 10,
+  "regions": [
+    {
+      "id": "brand-mark",
+      "kind": "chrome",
+      "note": "Four-square cobalt icon paired with CampusLift wordmark",
+      "grid": null,
+      "box": {
+        "x": 0.0283,
+        "y": 0.0529,
+        "w": 0.131,
+        "h": 0.045
+      },
+      "px": {
+        "x": 38,
+        "y": 40,
+        "w": 176,
+        "h": 34
+      },
+      "aspect": 5.1765,
+      "palette": [
+        {
+          "hex": "#f8f83d",
+          "coverage": 0.7904
+        },
+        {
+          "hex": "#0946c8",
+          "coverage": 0.1271
+        },
+        {
+          "hex": "#13449c",
+          "coverage": 0.0297
+        },
+        {
+          "hex": "#e7f68a",
+          "coverage": 0.0281
+        },
+        {
+          "hex": "#648bc4",
+          "coverage": 0.0248
+        }
+      ],
+      "detail": {
+        "energy": 37.8356
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      },
+      "number": 1,
+      "cropPath": "region-1.png"
+    },
+    {
+      "id": "nav-links",
+      "kind": "text",
+      "note": "Four top navigation links: Corridors, Matching, Safety, Access",
+      "grid": null,
+      "box": {
+        "x": 0.381,
+        "y": 0.0582,
+        "w": 0.2411,
+        "h": 0.0344
+      },
+      "px": {
+        "x": 512,
+        "y": 44,
+        "w": 324,
+        "h": 26
+      },
+      "aspect": 12.4615,
+      "palette": [
+        {
+          "hex": "#f8f83b",
+          "coverage": 0.8776
+        },
+        {
+          "hex": "#323009",
+          "coverage": 0.0501
+        },
+        {
+          "hex": "#515010",
+          "coverage": 0.0345
+        },
+        {
+          "hex": "#f1f162",
+          "coverage": 0.0222
+        },
+        {
+          "hex": "#8b8a0f",
+          "coverage": 0.0156
+        }
+      ],
+      "detail": {
+        "energy": 52.9149
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      },
+      "number": 2,
+      "cropPath": "region-2.png"
+    },
+    {
+      "id": "nav-join-cta",
+      "kind": "control",
+      "note": "Outlined cobalt pill button Join @cuilahore with arrow",
+      "grid": null,
+      "box": {
+        "x": 0.8378,
+        "y": 0.045,
+        "w": 0.1324,
+        "h": 0.0582
+      },
+      "px": {
+        "x": 1126,
+        "y": 34,
+        "w": 178,
+        "h": 44
+      },
+      "aspect": 4.0455,
+      "palette": [
+        {
+          "hex": "#f8f842",
+          "coverage": 0.8617
+        },
+        {
+          "hex": "#a0b7b1",
+          "coverage": 0.0685
+        },
+        {
+          "hex": "#e4f499",
+          "coverage": 0.033
+        },
+        {
+          "hex": "#cfeab7",
+          "coverage": 0.022
+        },
+        {
+          "hex": "#3b553d",
+          "coverage": 0.0147
+        }
+      ],
+      "detail": {
+        "energy": 28.4312
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      },
+      "number": 3,
+      "cropPath": "region-3.png"
+    },
+    {
+      "id": "gateway-corridor",
+      "kind": "plate",
+      "note": "Central borderless 3D cobalt stippled COMSATS Lahore archway and elevated swept commuter overpass sculpture fading into neon yellow ground",
+      "grid": null,
+      "codeDrawn": true,
+      "box": {
+        "x": 0.3125,
+        "y": 0.4947,
+        "w": 0.369,
+        "h": 0.4735
+      },
+      "px": {
+        "x": 420,
+        "y": 374,
+        "w": 496,
+        "h": 358
+      },
+      "aspect": 1.3855,
+      "palette": [
+        {
+          "hex": "#f8f844",
+          "coverage": 0.5544
+        },
+        {
+          "hex": "#ece856",
+          "coverage": 0.1507
+        },
+        {
+          "hex": "#64829e",
+          "coverage": 0.1206
+        },
+        {
+          "hex": "#b9c077",
+          "coverage": 0.0889
+        },
+        {
+          "hex": "#869c94",
+          "coverage": 0.0854
+        }
+      ],
+      "detail": {
+        "energy": 32.0515
+      },
+      "medium": "raster",
+      "plate": "assets/plates/gateway-corridor.png",
+      "text": null,
+      "number": 5,
+      "reference": {
+        "policy": "plate-reference-v2",
+        "excludedPixels": 0,
+        "totalPixels": 177568,
+        "remainingPixels": 177568,
+        "excludedFraction": 0.0,
+        "fullyExcluded": false,
+        "regions": [],
+        "ignoredContainers": []
+      },
+      "cropPath": "region-5.png",
+      "referencePath": "reference-5.png"
+    },
+    {
+      "id": "hero-body",
+      "kind": "text",
+      "note": "Lower-left concise dark ink subtitle explaining verified university carpools",
+      "grid": null,
+      "box": {
+        "x": 0.0283,
+        "y": 0.7831,
+        "w": 0.2381,
+        "h": 0.0767
+      },
+      "px": {
+        "x": 38,
+        "y": 592,
+        "w": 320,
+        "h": 58
+      },
+      "aspect": 5.5172,
+      "palette": [
+        {
+          "hex": "#f8f83f",
+          "coverage": 0.8255
+        },
+        {
+          "hex": "#f6f573",
+          "coverage": 0.0778
+        },
+        {
+          "hex": "#22210a",
+          "coverage": 0.0381
+        },
+        {
+          "hex": "#e2e08d",
+          "coverage": 0.0356
+        },
+        {
+          "hex": "#464416",
+          "coverage": 0.0229
+        }
+      ],
+      "detail": {
+        "energy": 62.5163
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      },
+      "number": 6,
+      "cropPath": "region-6.png"
+    },
+    {
+      "id": "route-selector",
+      "kind": "control",
+      "note": "Lower-left outlined pill pickup town and 07:30 AM selector",
+      "grid": null,
+      "box": {
+        "x": 0.0283,
+        "y": 0.8862,
+        "w": 0.1667,
+        "h": 0.0635
+      },
+      "px": {
+        "x": 38,
+        "y": 670,
+        "w": 224,
+        "h": 48
+      },
+      "aspect": 4.6667,
+      "palette": [
+        {
+          "hex": "#f8f842",
+          "coverage": 0.8242
+        },
+        {
+          "hex": "#9ab8b7",
+          "coverage": 0.1083
+        },
+        {
+          "hex": "#f6f47c",
+          "coverage": 0.0293
+        },
+        {
+          "hex": "#35330b",
+          "coverage": 0.0204
+        },
+        {
+          "hex": "#5b5a13",
+          "coverage": 0.0178
+        }
+      ],
+      "detail": {
+        "energy": 39.8113
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      },
+      "number": 7,
+      "cropPath": "region-7.png"
+    },
+    {
+      "id": "find-ride-cta",
+      "kind": "control",
+      "note": "Lower-left solid electric cobalt pill CTA Find a Ride with arrow",
+      "grid": null,
+      "box": {
+        "x": 0.2009,
+        "y": 0.8862,
+        "w": 0.1027,
+        "h": 0.0635
+      },
+      "px": {
+        "x": 270,
+        "y": 670,
+        "w": 138,
+        "h": 48
+      },
+      "aspect": 2.875,
+      "palette": [
+        {
+          "hex": "#094dd2",
+          "coverage": 0.7081
+        },
+        {
+          "hex": "#f8f84a",
+          "coverage": 0.2246
+        },
+        {
+          "hex": "#184a8e",
+          "coverage": 0.0344
+        },
+        {
+          "hex": "#9fae57",
+          "coverage": 0.0165
+        },
+        {
+          "hex": "#e1f294",
+          "coverage": 0.0165
+        }
+      ],
+      "detail": {
+        "energy": 21.9792
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      },
+      "number": 8,
+      "cropPath": "region-8.png"
+    },
+    {
+      "id": "hero-telemetry-copy",
+      "kind": "text",
+      "note": "Lower-right spatial matching telemetry summary line",
+      "grid": null,
+      "box": {
+        "x": 0.683,
+        "y": 0.8968,
+        "w": 0.2902,
+        "h": 0.0317
+      },
+      "px": {
+        "x": 918,
+        "y": 678,
+        "w": 390,
+        "h": 24
+      },
+      "aspect": 16.25,
+      "palette": [
+        {
+          "hex": "#f8f83e",
+          "coverage": 0.858
+        },
+        {
+          "hex": "#4a460a",
+          "coverage": 0.0425
+        },
+        {
+          "hex": "#696509",
+          "coverage": 0.0332
+        },
+        {
+          "hex": "#dbd943",
+          "coverage": 0.0332
+        },
+        {
+          "hex": "#f6f676",
+          "coverage": 0.0332
+        }
+      ],
+      "detail": {
+        "energy": 48.5913
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      },
+      "number": 9,
+      "cropPath": "region-9.png"
+    },
+    {
+      "id": "hero-telemetry-rail",
+      "kind": "chrome",
+      "note": "Lower-right thin cobalt hairline track and stage node marker",
+      "grid": null,
+      "box": {
+        "x": 0.683,
+        "y": 0.9312,
+        "w": 0.2887,
+        "h": 0.0212
+      },
+      "px": {
+        "x": 918,
+        "y": 704,
+        "w": 388,
+        "h": 16
+      },
+      "aspect": 24.25,
+      "palette": [
+        {
+          "hex": "#f8f83b",
+          "coverage": 0.831
+        },
+        {
+          "hex": "#cac833",
+          "coverage": 0.1329
+        },
+        {
+          "hex": "#264645",
+          "coverage": 0.0297
+        },
+        {
+          "hex": "#cddd83",
+          "coverage": 0.0039
+        },
+        {
+          "hex": "#1848a8",
+          "coverage": 0.0026
+        }
+      ],
+      "detail": {
+        "energy": 16.6008
+      },
+      "medium": "semantic",
+      "plate": null,
+      "text": null,
+      "surface": {
+        "flat": false,
+        "rules": false
+      },
+      "number": 10,
+      "cropPath": "region-10.png"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "error",
+      "code": "measurement",
+      "regionId": "hero-headline",
+      "message": "region hero-headline (text) covers 27% of the comp; a code region is one element (a headline, a table, a control, a rule, a bar), and one this large is a column holding several. Name each element inside it as its own region (every illustration or photo as a plate), or set \"container\": true on the region if it truly is one undivided element."
+    },
+    {
+      "severity": "warning",
+      "code": "measurement-warning",
+      "regionId": null,
+      "message": "region gateway-corridor: \"codeDrawn\": true set in the regions file (the painted-material refusal is overridden: code draws this region)"
+    },
+    {
+      "severity": "warning",
+      "code": "uncovered-ink",
+      "regionId": null,
+      "message": "37 grid cells have detail outside named regions. This is a coverage heuristic, not proof of missing components."
+    }
+  ],
+  "overlaps": [],
+  "reviewGroups": {},
+  "uncoveredInkCells": [
+    "A0",
+    "B0",
+    "E0",
+    "F0",
+    "A2",
+    "B2",
+    "C2",
+    "D2",
+    "E2",
+    "F2",
+    "G2",
+    "H2",
+    "I2",
+    "J2",
+    "A3",
+    "B3",
+    "C3",
+    "D3",
+    "E3",
+    "F3",
+    "G3",
+    "H3",
+    "I3",
+    "J3",
+    "A4",
+    "B4",
+    "C4",
+    "D4",
+    "E4",
+    "F4",
+    "G4",
+    "H4",
+    "I4",
+    "J4",
+    "A9",
+    "B9",
+    "C9"
+  ],
+  "comparisonSheets": []
+}

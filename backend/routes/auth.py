@@ -45,7 +45,7 @@ def register(
     """Register a @cuilahore.edu.pk user and send an email verification link."""
     auth_service.register_user(db, payload)
     return MessageResponse(
-        message="Registration successful. Please check your @cuilahore.edu.pk email to verify your account."
+        message="Registration successful. You can now sign in with your password."
     )
 
 
