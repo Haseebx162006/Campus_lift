@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import {
   Activity,
   ArrowRight,
@@ -15,6 +14,7 @@ import {
   LogOut,
   ShieldCheck,
 } from "lucide-react";
+import RotatingText from "@/components/RotatingText";
 import { CampusLiftMark } from "@/components/landing/CampusLiftMark";
 import {
   fetchCurrentUser,
@@ -43,7 +43,6 @@ export function AuthPageClient() {
   const [mode, setMode] = useState<AuthMode>(
     initialMode === "register" ? "register" : "login"
   );
-  const [wordIndex, setWordIndex] = useState(0);
 
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -62,15 +61,6 @@ export function AuthPageClient() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (mq.matches) return;
-    const timer = window.setInterval(() => {
-      setWordIndex((prev) => (prev + 1) % ROTATING_ADJECTIVES.length);
-    }, 2400);
-    return () => window.clearInterval(timer);
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -180,13 +170,13 @@ export function AuthPageClient() {
   }
 
   return (
-    <div className="paper-grid relative min-h-dvh overflow-x-clip bg-white">
+    <div className="relative min-h-dvh overflow-x-clip">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-y-0 left-3 hidden w-[1.5px] bg-[#e04f5f]/45 sm:left-6 lg:block"
       />
 
-      <div className="relative mx-auto flex min-h-dvh max-w-[1440px] flex-col px-5 py-7 sm:px-8 lg:py-9 lg:pl-14 lg:pr-10">
+      <div className="relative z-10 mx-auto flex min-h-dvh max-w-[1440px] flex-col px-5 py-7 sm:px-8 lg:py-9 lg:pl-14 lg:pr-10">
         <header className="flex items-center justify-between gap-4">
           <Link
             href="/"
@@ -216,20 +206,15 @@ export function AuthPageClient() {
               <h1 className="font-display text-[54px] font-bold leading-[1.02] tracking-[-0.02em] text-[#172a46] xl:text-[68px]">
                 Rides that stay
                 <br />
-                <span className="relative inline-flex overflow-hidden rounded-md bg-[#f7e64a] px-2.5 pb-1 text-[#172a46]">
-                  <AnimatePresence mode="wait">
-                    <motion.span
-                      key={ROTATING_ADJECTIVES[wordIndex]}
-                      initial={{ y: 24, opacity: 0 }}
-                      animate={{ y: 0, opacity: 1 }}
-                      exit={{ y: -24, opacity: 0 }}
-                      transition={{ duration: 0.28, ease: "easeOut" }}
-                      className="inline-block"
-                    >
-                      {ROTATING_ADJECTIVES[wordIndex]}
-                    </motion.span>
-                  </AnimatePresence>
-                </span>
+                <RotatingText
+                  texts={ROTATING_ADJECTIVES}
+                  effect="slide"
+                  highlight
+                  highlightColor="#f7e64a"
+                  rotationInterval={2300}
+                  staggerDuration={0.02}
+                  mainClassName="mt-1 inline-flex font-bold text-[#172a46]"
+                />
               </h1>
 
               <p className="mt-6 max-w-xl text-[19px] leading-relaxed text-[#3c5072]">
@@ -588,6 +573,13 @@ export function AuthPageClient() {
             </div>
           </div>
         </div>
+
+        <footer className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-[#d6e8f5] pt-4 text-xs text-[#5a6a84]">
+          <span>COMSATS University Islamabad, Lahore Campus · @cuilahore.edu.pk</span>
+          <span className="font-semibold text-[#3c5072]">
+            Move cursor or click anywhere on the grid
+          </span>
+        </footer>
       </div>
     </div>
   );

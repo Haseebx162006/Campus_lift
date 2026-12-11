@@ -77,7 +77,6 @@ export function FirstVisitPreloader() {
 
     let cancelled = false;
     let fadeTimer: number | undefined;
-    let safetyTimer: number | undefined;
 
     const completeIntro = () => {
       if (cancelled) return;
@@ -92,7 +91,7 @@ export function FirstVisitPreloader() {
       }, 360);
     };
 
-    safetyTimer = window.setTimeout(completeIntro, MAX_WAIT_MS);
+    const safetyTimer = window.setTimeout(completeIntro, MAX_WAIT_MS);
 
     preloadAndCachePlate(HERO_PLATE_SRC).then(() => {
       if (safetyTimer !== undefined) {

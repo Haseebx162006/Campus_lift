@@ -35,6 +35,8 @@
   --shadow-paper: 0 1px 0 rgba(23, 42, 70, 0.06), 0 6px 18px -8px rgba(23, 42, 70, 0.18);
   --shadow-lift: 0 2px 0 rgba(23, 42, 70, 0.08), 0 14px 28px -12px rgba(23, 42, 70, 0.28);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   --background: var(--bg);
   --foreground: var(--ink);
@@ -83,6 +85,64 @@ body {
   background-position: -1px -1px;
 }
 
+.paper-grid-tint {
+  background-color: rgba(242, 247, 252, 0.68);
+}
+
+.paper-grid-dark {
+  background-color: #0f1a2b;
+}
+
+.paper-grid-navy {
+  background-color: #172a46;
+}
+
+@keyframes dash-flow {
+  to {
+    stroke-dashoffset: -24px;
+  }
+}
+
+.dash-flow {
+  stroke-dasharray: 6 6;
+  animation: dash-flow 1.1s linear infinite;
+}
+
+@keyframes corridor-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.corridor-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: corridor-marquee 34s linear infinite;
+}
+
+.corridor-marquee:hover .corridor-marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+.pulse-dot {
+  animation: pulse-dot 1.8s ease-in-out infinite;
+}
+
 .hl-mark {
   background-image: linear-gradient(
     transparent 56%,
@@ -124,5 +184,10 @@ body {
   .btn-press,
   * {
     scroll-behavior: auto !important;
+  }
+  .dash-flow,
+  .corridor-marquee-track,
+  .pulse-dot {
+    animation: none !important;
   }
 }

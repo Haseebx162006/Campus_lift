@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Geist } from "next/font/google";
+import { CampusInteractiveBackdrop } from "@/components/ui/campus-interactive-backdrop";
 import { cn } from "@/lib/utils";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
@@ -18,7 +19,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={cn("font-sans", geist.variable)}>
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="paper-grid min-h-screen antialiased">
+        <CampusInteractiveBackdrop>{children}</CampusInteractiveBackdrop>
+      </body>
     </html>
   );
 }

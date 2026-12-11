@@ -54,7 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (loading || !user) {
     return (
-      <div className="paper-grid flex min-h-dvh items-center justify-center bg-white px-4">
+      <div className="relative z-10 flex min-h-dvh items-center justify-center px-4">
         <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-[#172a46] bg-white px-8 py-7 shadow-[4px_4px_0_#172a46]">
           <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#d6e8f5] border-t-[#172a46]" />
           <p className="font-display text-sm font-bold text-[#172a46]">
@@ -66,7 +66,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="paper-grid relative min-h-dvh bg-white text-[#172a46]">
+    <div className="relative min-h-dvh text-[#172a46]">
       {/* Left notebook crimson margin rule */}
       <div
         aria-hidden="true"
@@ -224,7 +224,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       </header>
 
-      <main className="relative mx-auto max-w-[1360px] px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
+      <main className="relative z-10 mx-auto max-w-[1360px] px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
         {children}
       </main>
     </div>

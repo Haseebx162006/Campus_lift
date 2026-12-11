@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -30,6 +30,12 @@ const FACTOR_ICONS = {
   detour: Scale,
 } as const;
 
+const TIME_WINDOWS = [
+  { offsetMin: 0, label: "Exact (0m)", delta: 12 },
+  { offsetMin: 15, label: "+/- 15m", delta: 0 },
+  { offsetMin: 30, label: "+/- 30m", delta: -14 },
+];
+
 interface MatchingEngineSectionProps {
   selectedRoute: CorridorRoute;
   onSelectRoute: (route: CorridorRoute) => void;
@@ -40,21 +46,36 @@ export function MatchingEngineSection({
   onSelectRoute,
 }: MatchingEngineSectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
+  const [windowOffset, setWindowOffset] = useState(15);
+
+  const selectedWindow =
+    TIME_WINDOWS.find((w) => w.offsetMin === windowOffset) ?? TIME_WINDOWS[1];
+
+  const adjustedTimeScore = Math.max(
+    35,
+    Math.min(100, selectedRoute.scores.time + selectedWindow.delta)
+  );
+  const adjustedTotal = Number(
+    (
+      selectedRoute.totalScore +
+      (adjustedTimeScore - selectedRoute.scores.time) * 0.2
+    ).toFixed(1)
+  );
 
   useGSAP(
     () => {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
       gsap.from(".matcher-reveal", {
-        y: 22,
+        y: 16,
         opacity: 0,
-        duration: 0.6,
-        stagger: 0.12,
+        duration: 0.38,
+        stagger: 0.06,
         ease: "power3.out",
         clearProps: "transform,opacity",
         scrollTrigger: {
           trigger: sectionRef.current,
-          start: "top 80%",
+          start: "top 92%",
           once: true,
         },
       });
@@ -66,9 +87,9 @@ export function MatchingEngineSection({
     <section
       id="matching"
       ref={sectionRef}
-      className="w-full bg-[#f2f7fc] px-4 py-16 md:px-10 md:py-24"
+      className="paper-grid-tint relative w-full px-4 py-16 md:px-10 md:py-24"
     >
-      <div className="mx-auto max-w-[1344px]">
+      <div className="relative z-10 mx-auto max-w-[1344px]">
         <div className="matcher-reveal flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <h2 className="font-display max-w-[780px] text-[clamp(2rem,4vw,3.5rem)] font-bold uppercase leading-[0.98] tracking-[-0.02em] text-[#172a46]">
             Two-Stage Route{" "}
@@ -154,6 +175,16 @@ export function MatchingEngineSection({
                     strokeLinecap="round"
                   />
 
+                  {/* Animated flow along active OSRM road corridor */}
+                  <path
+                    d="M 92 142 C 195 148, 270 94, 340 96 C 425 100, 480 62, 548 62"
+                    fill="none"
+                    stroke="#f7e64a"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    className="dash-flow"
+                  />
+
                   <circle cx="92" cy="142" r="8" fill="#172a46" />
                   <circle cx="340" cy="96" r="7" fill="#f7e64a" stroke="#172a46" strokeWidth="3" />
                   <circle cx="548" cy="62" r="8" fill="#1d7a46" />
@@ -225,8 +256,8 @@ export function MatchingEngineSection({
                 </span>
                 <div className="font-display text-3xl font-bold tabular-nums text-[#172a46]">
                   <NumberTicker
-                    key={selectedRoute.id}
-                    value={selectedRoute.totalScore}
+                    key={`${selectedRoute.id}-${windowOffset}`}
+                    value={adjustedTotal}
                     decimalPlaces={1}
                     className="text-[#172a46] dark:text-[#172a46]"
                   />
@@ -234,9 +265,38 @@ export function MatchingEngineSection({
               </div>
             </div>
 
-            <div className="mt-6 flex flex-col gap-5">
+            {/* Interactive Departure Window Tester */}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#d6e8f5] bg-[#f2f7fc] px-3.5 py-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#3c5072]">
+                Departure Offset
+              </span>
+              <div className="inline-flex gap-1">
+                {TIME_WINDOWS.map((win) => {
+                  const active = win.offsetMin === windowOffset;
+                  return (
+                    <button
+                      key={win.offsetMin}
+                      type="button"
+                      onClick={() => setWindowOffset(win.offsetMin)}
+                      className={`btn-press rounded-lg px-2.5 py-1 text-xs font-bold ${
+                        active
+                          ? "bg-[#172a46] text-[#f7e64a]"
+                          : "bg-white text-[#3c5072] hover:text-[#172a46]"
+                      }`}
+                    >
+                      {win.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-col gap-4">
               {SCORE_WEIGHTS.map((factor) => {
-                const factorScore = selectedRoute.scores[factor.key];
+                const factorScore =
+                  factor.key === "time"
+                    ? adjustedTimeScore
+                    : selectedRoute.scores[factor.key];
                 const Icon = FACTOR_ICONS[factor.key];
                 return (
                   <div key={factor.key}>
@@ -252,7 +312,7 @@ export function MatchingEngineSection({
                     </div>
                     <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#e3eff9]">
                       <div
-                        className="h-full rounded-full bg-[#172a46] transition-all duration-500"
+                        className="h-full rounded-full bg-[#172a46] transition-[width] duration-500 ease-[cubic-bezier(0.23,1,0.32,1)]"
                         style={{ width: `${factorScore}%` }}
                       />
                     </div>
@@ -261,7 +321,7 @@ export function MatchingEngineSection({
               })}
             </div>
 
-            <div className="mt-7 flex items-center gap-2 rounded-xl border border-[#d6e8f5] bg-[#f2f7fc] px-3.5 py-2.5 text-xs font-semibold text-[#3c5072]">
+            <div className="mt-6 flex items-center gap-2 rounded-xl border border-[#d6e8f5] bg-[#f2f7fc] px-3.5 py-2.5 text-xs font-semibold text-[#3c5072]">
               <BadgeCheck className="h-4 w-4 shrink-0 text-[#1d7a46]" aria-hidden="true" />
               <span>Direction check enforces pickup before drop-off along OSRM geometry.</span>
             </div>
