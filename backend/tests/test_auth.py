@@ -69,6 +69,7 @@ def auth_client(auth_session_factory, monkeypatch):
         sent_tokens.append(raw_token)
 
     monkeypatch.setattr(auth_service, "send_verification_email", fake_send_email)
+    monkeypatch.setattr(auth_service, "send_password_reset_email", fake_send_email)
 
     def override_get_db():
         db = auth_session_factory()
@@ -252,3 +253,109 @@ def test_lockout_and_driver_enablement_and_logout_all(auth_client, auth_session_
         cookies={"refresh_token": refresh_cookie},
     )
     assert after_logout_refresh.status_code == 401
+
+
+def test_forgot_and_reset_password_flow(auth_client, auth_session_factory):
+    client, sent_tokens = auth_client
+    email = "sp23-bcs-003@cuilahore.edu.pk"
+    old_password = "OldPassword123!"
+    new_password = "NewPassword456!"
+
+    # Non-CUI email rejected
+    bad_domain = client.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": "student@gmail.com"},
+    )
+    assert bad_domain.status_code == 422
+
+    # Unknown CUI email still returns generic 200 without creating a token
+    unknown_res = client.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": "nobody@cuilahore.edu.pk"},
+    )
+    assert unknown_res.status_code == 200
+    assert len(sent_tokens) == 0
+
+    # Register user and log in to obtain a refresh session
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": old_password, "full_name": "Reset Tester"},
+    )
+    assert reg.status_code == 201
+    login_res = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": old_password},
+    )
+    assert login_res.status_code == 200
+    refresh_cookie = login_res.cookies.get("refresh_token")
+    assert refresh_cookie
+
+    # Request password reset
+    forgot_res = client.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": email},
+    )
+    assert forgot_res.status_code == 200
+    assert len(sent_tokens) == 1
+    reset_token = sent_tokens[0]
+
+    # Reset password
+    reset_res = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": reset_token, "new_password": new_password},
+    )
+    assert reset_res.status_code == 200
+
+    # Reusing the same token must fail
+    reuse_res = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": reset_token, "new_password": "AnotherPassword789!"},
+    )
+    assert reuse_res.status_code == 400
+
+    # Old refresh session must be revoked
+    refresh_after = client.post(
+        "/api/v1/auth/refresh",
+        cookies={"refresh_token": refresh_cookie},
+    )
+    assert refresh_after.status_code == 401
+
+    # Old password fails, new password succeeds
+    old_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": old_password},
+    )
+    assert old_login.status_code == 401
+
+    new_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": new_password},
+    )
+    assert new_login.status_code == 200
+
+    # Expired token test
+    forgot_again = client.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": email},
+    )
+    assert forgot_again.status_code == 200
+    expired_token = sent_tokens[1]
+
+    session: Session = auth_session_factory()
+    try:
+        session.execute(
+            text(
+                "UPDATE dbo.users SET password_reset_expires_at = DATEADD(MINUTE, -5, SYSUTCDATETIME()) "
+                "WHERE email = :email"
+            ),
+            {"email": email},
+        )
+        session.commit()
+    finally:
+        session.close()
+
+    expired_res = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": expired_token, "new_password": "ExpiredTestPassword123!"},
+    )
+    assert expired_res.status_code == 400

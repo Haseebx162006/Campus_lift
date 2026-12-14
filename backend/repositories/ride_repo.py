@@ -119,8 +119,35 @@ def list_scheduled_rides(
     offset: int,
 ) -> list[dict]:
     """Query scheduled rides with optional origin radius and campus filters."""
+    conditions = [
+        "r.status = 'Scheduled'",
+        "r.available_seats >= :min_seats",
+    ]
+    params: dict[str, object] = {
+        "min_seats": min_seats,
+        "offset": offset,
+        "limit": limit,
+    }
+    if departure_after is not None:
+        conditions.append("r.departure_time >= :departure_after")
+        params["departure_after"] = departure_after
+    if departure_before is not None:
+        conditions.append("r.departure_time <= :departure_before")
+        params["departure_before"] = departure_before
+    if toward_campus:
+        conditions.append("(ld.is_campus = 1 AND ld.university_id = :university_id)")
+        params["university_id"] = university_id
+    if origin_lat is not None and origin_lon is not None:
+        conditions.append(
+            "lo.geo.STDistance(geography::Point(:origin_lat, :origin_lon, 4326)) <= :radius_m"
+        )
+        params["origin_lat"] = origin_lat
+        params["origin_lon"] = origin_lon
+        params["radius_m"] = radius_m
+
+    where_clause = "\n          AND ".join(conditions)
     sql = text(
-        """
+        f"""
         SELECT
             r.ride_id,
             r.driver_id,
@@ -148,34 +175,12 @@ def list_scheduled_rides(
         LEFT JOIN dbo.user_profiles up ON up.user_id = r.driver_id
         JOIN dbo.locations lo ON lo.location_id = r.origin_location_id
         JOIN dbo.locations ld ON ld.location_id = r.destination_location_id
-        WHERE r.status = 'Scheduled'
-          AND r.available_seats >= :min_seats
-          AND (:departure_after IS NULL OR r.departure_time >= :departure_after)
-          AND (:departure_before IS NULL OR r.departure_time <= :departure_before)
-          AND (:toward_campus = 0 OR (ld.is_campus = 1 AND ld.university_id = :university_id))
-          AND (
-              :origin_lat IS NULL OR :origin_lon IS NULL
-              OR lo.geo.STDistance(geography::Point(:origin_lat, :origin_lon, 4326)) <= :radius_m
-          )
+        WHERE {where_clause}
         ORDER BY r.departure_time ASC
         OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY
         """
     )
-    rows = db.execute(
-        sql,
-        {
-            "min_seats": min_seats,
-            "departure_after": departure_after,
-            "departure_before": departure_before,
-            "toward_campus": 1 if toward_campus else 0,
-            "university_id": university_id,
-            "origin_lat": origin_lat,
-            "origin_lon": origin_lon,
-            "radius_m": radius_m,
-            "offset": offset,
-            "limit": limit,
-        },
-    ).mappings()
+    rows = db.execute(sql, params).mappings()
     return [dict(row) for row in rows]
 
 

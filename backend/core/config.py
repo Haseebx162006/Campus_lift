@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 14
     verification_token_expire_hours: int = 24
+    password_reset_token_expire_minutes: int = 60
     max_failed_login_attempts: int = 5
     lockout_minutes: int = 15
     allowed_email_domain: str = "cuilahore.edu.pk"

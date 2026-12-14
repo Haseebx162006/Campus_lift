@@ -29,6 +29,22 @@ def utcnow_naive() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+def _send_smtp_email(to_email: str, subject: str, body: str) -> None:
+    """Send a plain-text email via SMTP when configured."""
+    settings = get_settings()
+    message = EmailMessage()
+    message["Subject"] = subject
+    message["From"] = settings.smtp_from_email
+    message["To"] = to_email
+    message.set_content(body)
+
+    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as client:
+        client.starttls()
+        if settings.smtp_user:
+            client.login(settings.smtp_user, settings.smtp_password)
+        client.send_message(message)
+
+
 def send_verification_email(to_email: str, raw_token: str) -> None:
     """Send verification email via SMTP when configured, otherwise log the link."""
     settings = get_settings()
@@ -38,19 +54,32 @@ def send_verification_email(to_email: str, raw_token: str) -> None:
         logger.info("Verification link for %s: %s", to_email, verification_url)
         return
 
-    message = EmailMessage()
-    message["Subject"] = "Verify your CampusLift account"
-    message["From"] = settings.smtp_from_email
-    message["To"] = to_email
-    message.set_content(
-        f"Click the link below to verify your @cuilahore.edu.pk account:\n\n{verification_url}\n"
+    _send_smtp_email(
+        to_email=to_email,
+        subject="Verify your CampusLift account",
+        body=f"Click the link below to verify your @cuilahore.edu.pk account:\n\n{verification_url}\n",
     )
 
-    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as client:
-        client.starttls()
-        if settings.smtp_user:
-            client.login(settings.smtp_user, settings.smtp_password)
-        client.send_message(message)
+
+def send_password_reset_email(to_email: str, raw_token: str) -> None:
+    """Send password reset email via SMTP when configured, otherwise log the link."""
+    settings = get_settings()
+    reset_url = f"{settings.frontend_url.rstrip('/')}/reset-password?token={raw_token}"
+
+    if not settings.smtp_host:
+        logger.info("Password reset link for %s: %s", to_email, reset_url)
+        return
+
+    _send_smtp_email(
+        to_email=to_email,
+        subject="Reset your CampusLift password",
+        body=(
+            "We received a request to reset your CampusLift password.\n\n"
+            f"Open this link within {settings.password_reset_token_expire_minutes} minutes:\n"
+            f"{reset_url}\n\n"
+            "If you did not request a password reset, you can safely ignore this email.\n"
+        ),
+    )
 
 
 def register_user(db: Session, payload: RegisterRequest) -> str:
@@ -315,4 +344,68 @@ def logout_session(db: Session, raw_refresh_token: str | None) -> None:
 def logout_all_sessions(db: Session, user_id: int) -> None:
     """Revoke all active refresh tokens for user_id."""
     auth_repo.revoke_all_user_refresh_tokens(db, user_id, utcnow_naive())
+    db.commit()
+
+
+def request_password_reset(db: Session, raw_email: str) -> None:
+    """Generate and send a one-time password reset token for an active @cuilahore.edu.pk account."""
+    settings = get_settings()
+    email = normalize_email(raw_email)
+    if not is_allowed_university_email(email):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only @cuilahore.edu.pk email addresses are allowed.",
+        )
+
+    user = auth_repo.get_user_by_email(db, email)
+    if user is None or not user.is_active:
+        return
+
+    now = utcnow_naive()
+    raw_token = generate_random_token()
+    user.password_reset_token_hash = hash_token(raw_token)
+    user.password_reset_expires_at = now + timedelta(
+        minutes=settings.password_reset_token_expire_minutes
+    )
+    user.updated_at = now
+    db.commit()
+    send_password_reset_email(email, raw_token)
+
+
+def reset_password_with_token(db: Session, raw_token: str, new_password: str) -> None:
+    """Reset a user's password with a valid one-time reset token and revoke active sessions."""
+    user = auth_repo.get_user_by_password_reset_token_hash(
+        db,
+        hash_token(raw_token.strip()),
+    )
+    if user is None or user.password_reset_expires_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired password reset token.",
+        )
+
+    now = utcnow_naive()
+    if user.password_reset_expires_at < now:
+        user.password_reset_token_hash = None
+        user.password_reset_expires_at = None
+        user.updated_at = now
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password reset token has expired.",
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is suspended or inactive.",
+        )
+
+    user.password_hash = hash_password(new_password)
+    user.password_reset_token_hash = None
+    user.password_reset_expires_at = None
+    user.failed_login_count = 0
+    user.locked_until = None
+    user.updated_at = now
+    auth_repo.revoke_all_user_refresh_tokens(db, user.user_id, now)
     db.commit()

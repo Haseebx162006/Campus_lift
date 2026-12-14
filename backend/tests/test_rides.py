@@ -296,6 +296,17 @@ def test_create_ride_validates_driver_seats_and_integrates_with_matching(ride_cl
     listed_ride = next(r for r in list_res.json() if r["ride_id"] == ride_id)
     assert listed_ride["origin"]["latitude"] == round(KASUR[0], 3)
 
+    # Browse Scheduled without origin coordinates (SQL Server must not evaluate Point(NULL, NULL, 4326)).
+    browse_no_origin = ride_client.get(
+        "/api/v1/rides?toward_campus=true&min_seats=1&limit=12&offset=0"
+    )
+    assert browse_no_origin.status_code == 200
+    assert any(r["ride_id"] == ride_id for r in browse_no_origin.json())
+
+    browse_partial_origin = ride_client.get(f"/api/v1/rides?origin_lat={KASUR[0]}")
+    assert browse_partial_origin.status_code == 200
+    assert any(r["ride_id"] == ride_id for r in browse_partial_origin.json())
+
 
 def test_ride_edit_lifecycle_passengers_history_and_cancel_proc(
     ride_client,

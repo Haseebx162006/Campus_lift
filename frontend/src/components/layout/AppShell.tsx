@@ -11,6 +11,7 @@ import {
   LogOut,
   MapPin,
   Menu,
+  MessageSquare,
   PlusCircle,
   Route,
   ShieldCheck,
@@ -19,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthContext";
+import { useChat } from "@/components/chat/ChatContext";
 import { CampusLiftMark } from "@/components/landing/CampusLiftMark";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +30,7 @@ const NAV_ITEMS = [
   { href: "/rides/new", label: "Offer Ride", icon: PlusCircle },
   { href: "/rides/mine", label: "My Rides", icon: Route },
   { href: "/requests", label: "Requests", icon: TicketCheck },
+  { href: "/chat", label: "Chat", icon: MessageSquare },
   { href: "/vehicles", label: "Vehicles", icon: Car },
   { href: "/locations", label: "Locations", icon: MapPin },
 ];
@@ -35,6 +38,7 @@ const NAV_ITEMS = [
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { user, loading, logout } = useAuth();
+  const { totalUnread } = useChat();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -105,6 +109,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>{item.label}</span>
+                    {item.href === "/chat" && totalUnread > 0 && (
+                      <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#e04f5f] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                        {totalUnread}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
@@ -185,6 +194,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                   >
                     <Icon className="h-4 w-4" aria-hidden="true" />
                     <span>{item.label}</span>
+                    {item.href === "/chat" && totalUnread > 0 && (
+                      <span className="ml-auto inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#e04f5f] px-1.5 py-0.5 text-[11px] font-bold leading-none text-white">
+                        {totalUnread}
+                      </span>
+                    )}
                   </Link>
                 );
               })}

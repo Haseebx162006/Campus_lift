@@ -3,3 +3,7 @@ venv/
 .pytest_cache/
 __pycache__/
 *.py[cod]
+.env
+*.env
+!.env.example
+CAMPUSLIFT_PROJECT_GUIDE.md

@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, BadgeCheck, Car, Star, UserCircle2 } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Car, MessageSquare, Star, UserCircle2 } from "lucide-react";
+import { useAuth } from "@/components/auth/AuthContext";
 import { getPublicUser, type PublicUserProfile } from "@/lib/api";
 
 export default function PublicUserProfilePage() {
   const params = useParams<{ id: string }>();
   const userId = Number(params.id);
+  const { user: currentUser } = useAuth();
 
   const [profile, setProfile] = useState<PublicUserProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -90,12 +92,23 @@ export default function PublicUserProfilePage() {
               </div>
             </div>
 
-            {profile.can_drive && (
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#f7e64a] px-3 py-1.5 text-xs font-bold text-[#172a46]">
-                <Car className="h-4 w-4" aria-hidden="true" />
-                <span>Verified Driver</span>
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {profile.can_drive && (
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#f7e64a] px-3 py-1.5 text-xs font-bold text-[#172a46]">
+                  <Car className="h-4 w-4" aria-hidden="true" />
+                  <span>Verified Driver</span>
+                </span>
+              )}
+              {currentUser && currentUser.user_id !== profile.user_id && (
+                <Link
+                  href={`/chat?recipientId=${profile.user_id}&name=${encodeURIComponent(profile.full_name)}`}
+                  className="btn-press btn-primary-navy inline-flex items-center gap-1.5 rounded-xl bg-[#172a46] px-3.5 py-1.5 text-xs font-semibold text-white"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Message</span>
+                </Link>
+              )}
+            </div>
           </div>
 
           <div className="mt-6 grid gap-4 rounded-xl border border-[#d6e8f5] bg-[#f2f7fc] p-4 sm:grid-cols-2">

@@ -52,6 +52,24 @@ class LoginRequest(BaseModel):
         return normalized
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def check_cui_email(cls, value: str) -> str:
+        """Restrict password reset requests strictly to @cuilahore.edu.pk addresses."""
+        normalized = normalize_email(value)
+        if not is_allowed_university_email(normalized):
+            raise ValueError("Only @cuilahore.edu.pk email addresses are allowed.")
+        return normalized
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(..., min_length=10, max_length=256)
+    new_password: str = Field(..., min_length=10, max_length=128)
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"

@@ -32,6 +32,11 @@ def get_user_by_verification_token_hash(db: Session, token_hash: str) -> User | 
     return db.query(User).filter(User.verification_token_hash == token_hash).first()
 
 
+def get_user_by_password_reset_token_hash(db: Session, token_hash: str) -> User | None:
+    """Return a user matching a password reset token SHA-256 hash."""
+    return db.query(User).filter(User.password_reset_token_hash == token_hash).first()
+
+
 def get_user_profile(db: Session, user_id: int) -> UserProfile | None:
     """Return the profile for user_id."""
     return db.query(UserProfile).filter(UserProfile.user_id == user_id).first()

@@ -10,6 +10,7 @@ import {
   Car,
   CheckCircle2,
   MapPin,
+  MessageSquare,
   Pencil,
   Phone,
   Play,
@@ -431,12 +432,21 @@ export default function RideDetailPage() {
                                 {p.seats_booked === 1 ? "seat" : "seats"} (PKR {p.fare_amount})
                               </p>
                             </div>
-                            {p.phone && (
-                              <span className="inline-flex items-center gap-1 rounded-lg border border-[#b3cbe2] bg-white px-2.5 py-1 font-mono text-xs font-semibold text-[#172a46]">
-                                <Phone className="h-3 w-3" aria-hidden="true" />
-                                {p.phone}
-                              </span>
-                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                              {p.phone && (
+                                <span className="inline-flex items-center gap-1 rounded-lg border border-[#b3cbe2] bg-white px-2.5 py-1 font-mono text-xs font-semibold text-[#172a46]">
+                                  <Phone className="h-3 w-3" aria-hidden="true" />
+                                  {p.phone}
+                                </span>
+                              )}
+                              <Link
+                                href={`/chat?recipientId=${p.passenger_id}&rideId=${ride.ride_id}&name=${encodeURIComponent(p.full_name)}`}
+                                className="btn-press inline-flex items-center gap-1.5 rounded-lg border border-[#172a46] bg-[#f7e64a] px-2.5 py-1 text-xs font-bold text-[#172a46]"
+                              >
+                                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Message</span>
+                              </Link>
+                            </div>
                           </li>
                         ))}
                       </ul>
@@ -479,6 +489,15 @@ export default function RideDetailPage() {
                       </span>
                     )}
                   </div>
+                  {!isDriver && (
+                    <Link
+                      href={`/chat?recipientId=${ride.driver_id}&rideId=${ride.ride_id}&name=${encodeURIComponent(ride.driver_name)}`}
+                      className="btn-press btn-outline-paper mt-3 inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-[#172a46] bg-white px-3 text-xs font-bold text-[#172a46]"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Message Driver</span>
+                    </Link>
+                  )}
                 </div>
 
                 <div className="border-t border-[#d6e8f5] pt-3">

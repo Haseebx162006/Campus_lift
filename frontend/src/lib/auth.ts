@@ -118,6 +118,23 @@ export async function resendVerificationEmail(email: string): Promise<{ message:
   });
 }
 
+export async function requestPasswordReset(email: string): Promise<{ message: string }> {
+  return apiRequest<{ message: string }>("/api/v1/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ email: email.trim().toLowerCase() }),
+  });
+}
+
+export async function resetPasswordWithToken(
+  token: string,
+  newPassword: string
+): Promise<{ message: string }> {
+  return apiRequest<{ message: string }>("/api/v1/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({ token: token.trim(), new_password: newPassword }),
+  });
+}
+
 export async function refreshAccessToken(): Promise<TokenResponse> {
   const result = await apiRequest<TokenResponse>("/api/v1/auth/refresh", {
     method: "POST",

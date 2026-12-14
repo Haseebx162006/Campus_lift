@@ -5,11 +5,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Activity,
+  ArrowLeft,
   ArrowRight,
   BadgeCheck,
   CircleCheck,
   Eye,
   EyeOff,
+  KeyRound,
   Lock,
   LogOut,
   ShieldCheck,
@@ -24,29 +26,46 @@ import {
   logoutSession,
   refreshAccessToken,
   registerUser,
+  requestPasswordReset,
+  resetPasswordWithToken,
   storeAccessToken,
   type UserProfile,
 } from "@/lib/auth";
 
-type AuthMode = "login" | "register";
+type AuthMode = "login" | "register" | "forgot" | "reset";
 
 const ROTATING_ADJECTIVES = ["verified.", "corridor-matched.", "private.", "campus-only."];
 
-export function AuthPageClient() {
+export function AuthPageClient({ defaultMode }: { defaultMode?: AuthMode } = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialMode = searchParams.get("mode");
+  const initialToken = searchParams.get("token") ?? "";
   const rawNext = searchParams.get("next");
   const safeNext =
     rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
 
-  const [mode, setMode] = useState<AuthMode>(
-    initialMode === "register" ? "register" : "login"
-  );
+  const resolvedInitialMode: AuthMode =
+    defaultMode ??
+    (initialMode === "register"
+      ? "register"
+      : initialMode === "forgot"
+        ? "forgot"
+        : initialMode === "reset" || initialToken
+          ? "reset"
+          : "login");
+
+  const [mode, setMode] = useState<AuthMode>(resolvedInitialMode);
 
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [showLoginPw, setShowLoginPw] = useState(false);
+
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [resetToken, setResetToken] = useState(initialToken);
+  const [resetPassword, setResetPassword] = useState("");
+  const [resetConfirmPassword, setResetConfirmPassword] = useState("");
+  const [showResetPw, setShowResetPw] = useState(false);
 
   const [regName, setRegName] = useState("");
   const [regEmail, setRegEmail] = useState("");
@@ -167,6 +186,61 @@ export function AuthPageClient() {
     setUser(null);
     setSuccessMsg("Logged out cleanly.");
     setSubmitting(false);
+  }
+
+  async function handleForgotSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    if (!isCuiLahoreEmail(forgotEmail)) {
+      setErrorMsg("Only @cuilahore.edu.pk email addresses are allowed.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await requestPasswordReset(forgotEmail);
+      setSuccessMsg(res.message);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not request password reset.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleResetSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    if (resetToken.trim().length < 10) {
+      setErrorMsg("Enter the reset token from your password reset link.");
+      return;
+    }
+    if (resetPassword.length < 10) {
+      setErrorMsg("New password must be at least 10 characters long.");
+      return;
+    }
+    if (resetPassword !== resetConfirmPassword) {
+      setErrorMsg("Passwords do not match.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await resetPasswordWithToken(resetToken, resetPassword);
+      setResetToken("");
+      setResetPassword("");
+      setResetConfirmPassword("");
+      setLoginPassword("");
+      setSuccessMsg(res.message);
+      setMode("login");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not reset password.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -389,12 +463,24 @@ export function AuthPageClient() {
                       </div>
 
                       <div>
-                        <label
-                          htmlFor="login-password"
-                          className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#3c5072]"
-                        >
-                          Password
-                        </label>
+                        <div className="mb-1.5 flex items-center justify-between gap-2">
+                          <label
+                            htmlFor="login-password"
+                            className="block text-xs font-bold uppercase tracking-wider text-[#3c5072]"
+                          >
+                            Password
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setForgotEmail(loginEmail);
+                              switchMode("forgot");
+                            }}
+                            className="text-xs font-bold text-[#2563a8] hover:text-[#172a46] hover:underline"
+                          >
+                            Forgot password?
+                          </button>
+                        </div>
                         <div className="relative">
                           <input
                             id="login-password"
@@ -565,6 +651,166 @@ export function AuthPageClient() {
                       >
                         <span>{submitting ? "Creating account..." : "Create @cuilahore account"}</span>
                         <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </form>
+                  )}
+
+                  {mode === "forgot" && (
+                    <form onSubmit={handleForgotSubmit} className="flex flex-col gap-4">
+                      <div className="rounded-xl border border-[#d6e8f5] bg-[#f2f7fc] p-3.5">
+                        <div className="flex items-center gap-2 text-sm font-bold text-[#172a46]">
+                          <KeyRound className="h-4 w-4 text-[#2563a8]" aria-hidden="true" />
+                          <span>Reset your password</span>
+                        </div>
+                        <p className="mt-1 text-xs leading-relaxed text-[#3c5072]">
+                          Enter your registered @cuilahore.edu.pk email to receive a one-time password reset link.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="forgot-email"
+                          className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#3c5072]"
+                        >
+                          Institutional Email
+                        </label>
+                        <input
+                          id="forgot-email"
+                          type="email"
+                          required
+                          autoComplete="email"
+                          value={forgotEmail}
+                          onChange={(e) => setForgotEmail(e.target.value)}
+                          placeholder="student@cuilahore.edu.pk"
+                          className="h-11 w-full rounded-xl border border-[#b3cbe2] bg-white px-3.5 text-sm text-[#172a46] placeholder:text-[#5a6a84]/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2563a8]"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="btn-press btn-hl-yellow inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#f7e64a] text-sm font-bold text-[#172a46] disabled:opacity-55"
+                      >
+                        <span>{submitting ? "Sending link..." : "Send reset link"}</span>
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </button>
+
+                      <div className="flex items-center justify-between pt-1 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => switchMode("login")}
+                          className="inline-flex items-center gap-1 font-semibold text-[#3c5072] hover:text-[#172a46]"
+                        >
+                          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Back to sign in</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => switchMode("reset")}
+                          className="font-bold text-[#2563a8] hover:text-[#172a46] hover:underline"
+                        >
+                          Have a reset token?
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {mode === "reset" && (
+                    <form onSubmit={handleResetSubmit} className="flex flex-col gap-3.5">
+                      <div className="rounded-xl border border-[#d6e8f5] bg-[#f2f7fc] p-3.5">
+                        <div className="flex items-center gap-2 text-sm font-bold text-[#172a46]">
+                          <KeyRound className="h-4 w-4 text-[#2563a8]" aria-hidden="true" />
+                          <span>Set a new password</span>
+                        </div>
+                        <p className="mt-1 text-xs leading-relaxed text-[#3c5072]">
+                          Choose a strong password (at least 10 characters). Resetting signs out all active sessions.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="reset-token"
+                          className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#3c5072]"
+                        >
+                          Reset Token
+                        </label>
+                        <input
+                          id="reset-token"
+                          type="text"
+                          required
+                          value={resetToken}
+                          onChange={(e) => setResetToken(e.target.value)}
+                          placeholder="Paste reset token"
+                          className="h-10 w-full rounded-xl border border-[#b3cbe2] bg-white px-3.5 font-mono text-xs text-[#172a46] focus-visible:outline-2 focus-visible:outline-[#2563a8]"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="reset-password"
+                          className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#3c5072]"
+                        >
+                          New Password (min 10 characters)
+                        </label>
+                        <div className="relative">
+                          <input
+                            id="reset-password"
+                            type={showResetPw ? "text" : "password"}
+                            required
+                            minLength={10}
+                            autoComplete="new-password"
+                            value={resetPassword}
+                            onChange={(e) => setResetPassword(e.target.value)}
+                            placeholder="At least 10 characters"
+                            className="h-10 w-full rounded-xl border border-[#b3cbe2] bg-white pl-3.5 pr-11 text-sm text-[#172a46] focus-visible:outline-2 focus-visible:outline-[#2563a8]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowResetPw((v) => !v)}
+                            aria-label={showResetPw ? "Hide password" : "Show password"}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#5a6a84] hover:text-[#172a46]"
+                          >
+                            {showResetPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="reset-confirm-password"
+                          className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#3c5072]"
+                        >
+                          Confirm New Password
+                        </label>
+                        <input
+                          id="reset-confirm-password"
+                          type={showResetPw ? "text" : "password"}
+                          required
+                          minLength={10}
+                          autoComplete="new-password"
+                          value={resetConfirmPassword}
+                          onChange={(e) => setResetConfirmPassword(e.target.value)}
+                          placeholder="Re-enter your new password"
+                          className="h-10 w-full rounded-xl border border-[#b3cbe2] bg-white px-3.5 text-sm text-[#172a46] focus-visible:outline-2 focus-visible:outline-[#2563a8]"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="btn-press btn-primary-navy mt-1 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#172a46] text-sm font-semibold text-white disabled:opacity-55"
+                      >
+                        <span>{submitting ? "Updating password..." : "Update password"}</span>
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => switchMode("login")}
+                        className="inline-flex items-center justify-center gap-1 pt-1 text-xs font-semibold text-[#3c5072] hover:text-[#172a46]"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Back to sign in</span>
                       </button>
                     </form>
                   )}

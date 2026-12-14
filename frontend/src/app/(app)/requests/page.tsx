@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   Inbox,
+  MessageSquare,
   Star,
   TicketCheck,
   X,
@@ -281,7 +282,14 @@ export default function RequestsPage() {
                     )}
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2.5">
+                  <div className="flex flex-wrap shrink-0 items-center gap-2.5">
+                    <Link
+                      href={`/chat?recipientId=${req.driver_id}&rideId=${req.ride_id}&name=${encodeURIComponent(req.driver_name)}`}
+                      className="btn-press btn-outline-paper inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#b3cbe2] bg-white px-3.5 text-xs font-semibold text-[#172a46]"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Message</span>
+                    </Link>
                     <Link
                       href={`/rides/${req.ride_id}`}
                       className="btn-press btn-outline-paper inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#b3cbe2] bg-white px-4 text-xs font-semibold text-[#172a46]"
@@ -379,7 +387,14 @@ export default function RequestsPage() {
                   )}
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2.5">
+                <div className="flex flex-wrap shrink-0 items-center gap-2.5">
+                  <Link
+                    href={`/chat?recipientId=${item.passenger_id}&rideId=${item.ride_id}&name=${encodeURIComponent(item.passenger_name)}`}
+                    className="btn-press btn-outline-paper inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#b3cbe2] bg-white px-3.5 text-xs font-semibold text-[#172a46]"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Message</span>
+                  </Link>
                   <Link
                     href={`/rides/${item.ride_id}`}
                     className="btn-press btn-outline-paper inline-flex h-10 items-center rounded-xl border border-[#b3cbe2] bg-white px-3.5 text-xs font-semibold text-[#172a46]"

@@ -36,6 +36,8 @@ class User(Base):
     )
     verification_token_hash = Column(CHAR(64), nullable=True)
     verification_expires_at = Column(DATETIME2(precision=3), nullable=True)
+    password_reset_token_hash = Column(CHAR(64), nullable=True)
+    password_reset_expires_at = Column(DATETIME2(precision=3), nullable=True)
     is_active = Column(Boolean, nullable=False, default=True, server_default=text("1"))
     failed_login_count = Column(
         TINYINT,

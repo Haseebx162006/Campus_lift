@@ -7,10 +7,12 @@ from core.deps import get_current_user
 from core.limiter import limiter
 from db.database import get_db
 from schemas.auth import (
+    ForgotPasswordRequest,
     LoginRequest,
     MessageResponse,
     RegisterRequest,
     ResendVerificationRequest,
+    ResetPasswordRequest,
     TokenResponse,
     VerifyEmailRequest,
 )
@@ -132,3 +134,31 @@ def logout_all(
     auth_service.logout_all_sessions(db, current_user.user_id)
     response.delete_cookie(key=REFRESH_COOKIE_NAME, path="/api/v1/auth")
     return MessageResponse(message="All sessions revoked.")
+
+
+@router.post("/forgot-password", response_model=MessageResponse)
+@limiter.limit("3/hour")
+def forgot_password(
+    request: Request,
+    payload: ForgotPasswordRequest,
+    db: Session = Depends(get_db),
+) -> MessageResponse:
+    """Request a password reset link for an active @cuilahore.edu.pk account."""
+    auth_service.request_password_reset(db, payload.email)
+    return MessageResponse(
+        message="If an active account exists for this email, a password reset link has been sent."
+    )
+
+
+@router.post("/reset-password", response_model=MessageResponse)
+@limiter.limit("5/hour")
+def reset_password(
+    request: Request,
+    payload: ResetPasswordRequest,
+    db: Session = Depends(get_db),
+) -> MessageResponse:
+    """Reset account password using a valid one-time reset token."""
+    auth_service.reset_password_with_token(db, payload.token, payload.new_password)
+    return MessageResponse(
+        message="Password reset successfully. You can now sign in with your new password."
+    )
