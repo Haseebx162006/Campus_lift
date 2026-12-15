@@ -7,3 +7,4 @@ __pycache__/
 *.env
 !.env.example
 CAMPUSLIFT_PROJECT_GUIDE.md
+CampusLift_Class_Analysis.pdf

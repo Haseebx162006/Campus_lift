@@ -20,7 +20,6 @@ local_session = sessionmaker(
 
 
 def get_db():
-    """Yield a database session and close it after the request."""
     db = local_session()
     try:
         yield db
