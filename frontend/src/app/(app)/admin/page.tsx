@@ -32,6 +32,7 @@ import {
   rejectDriverRequest,
   unblockAdminUser,
 } from "@/lib/api";
+import { isAdminRole } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 type AdminTab = "requests" | "users";
@@ -65,7 +66,7 @@ export default function AdminPage() {
   }, []);
 
   const handleRefresh = useCallback(async () => {
-    if (!user || user.role !== "Admin") return;
+    if (!user || !isAdminRole(user.role)) return;
     setLoading(true);
     setError(null);
     try {
@@ -83,7 +84,7 @@ export default function AdminPage() {
   }, [user, fetchAdminData]);
 
   useEffect(() => {
-    if (authLoading || user?.role !== "Admin") return;
+    if (authLoading || !isAdminRole(user?.role)) return;
     let active = true;
     async function load() {
       setLoading(true);
@@ -208,7 +209,7 @@ export default function AdminPage() {
     );
   }
 
-  if (!user || user.role !== "Admin") {
+  if (!user || !isAdminRole(user.role)) {
     return (
       <div className="mx-auto max-w-lg py-10">
         <div className="rounded-2xl border-2 border-[#172a46] bg-white p-8 text-center shadow-[4px_4px_0_#172a46]">

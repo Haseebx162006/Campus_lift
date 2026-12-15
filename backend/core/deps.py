@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from Models.User import User
 from Models.UserProfile import UserProfile
 from Models.Vehicle import Vehicle
-from core.security import decode_access_token, is_allowed_university_email
+from core.security import decode_access_token, is_allowed_university_email, normalize_role
 from db.database import get_db
 
 
@@ -59,8 +59,10 @@ def get_current_user(
 
 def require_role(*allowed_roles: str):
     """Return a dependency enforcing that the current user has one of allowed_roles."""
+    normalized_allowed = {role.strip().lower() for role in allowed_roles}
+
     def role_dependency(current_user: User = Depends(get_current_user)) -> User:
-        if current_user.role not in allowed_roles:
+        if normalize_role(current_user.role).lower() not in normalized_allowed:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Insufficient role permissions.",

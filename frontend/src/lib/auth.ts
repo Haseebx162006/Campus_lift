@@ -37,6 +37,10 @@ export function isCuiLahoreEmail(email: string): boolean {
   return normalized.endsWith("@cuilahore.edu.pk") && normalized.indexOf("@") > 0;
 }
 
+export function isAdminRole(role?: string | null): boolean {
+  return (role ?? "").trim().toLowerCase() === "admin";
+}
+
 function parseApiError(data: unknown, fallback: string): string {
   if (!data || typeof data !== "object") return fallback;
   const detail = (data as { detail?: unknown }).detail;
@@ -104,10 +108,13 @@ export async function registerUser(payload: RegisterPayload): Promise<{ message:
   });
 }
 
-export async function verifyEmailToken(token: string): Promise<{ message: string }> {
+export async function verifyEmailCode(email: string, code: string): Promise<{ message: string }> {
   return apiRequest<{ message: string }>("/api/v1/auth/verify-email", {
     method: "POST",
-    body: JSON.stringify({ token: token.trim() }),
+    body: JSON.stringify({
+      email: email.trim().toLowerCase(),
+      code: code.trim(),
+    }),
   });
 }
 

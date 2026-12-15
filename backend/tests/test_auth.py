@@ -107,7 +107,7 @@ def test_non_cui_email_domains_are_rejected(auth_client):
 
 
 def test_register_verify_login_refresh_reuse_and_logout_flow(auth_client):
-    client, _ = auth_client
+    client, sent_tokens = auth_client
     email = "sp23-bcs-001@cuilahore.edu.pk"
     password = "StrongPassword123!"
 
@@ -121,6 +121,37 @@ def test_register_verify_login_refresh_reuse_and_logout_flow(auth_client):
         },
     )
     assert reg_res.status_code == 201
+    assert len(sent_tokens) == 1
+    verify_code = sent_tokens.pop(0)
+    assert len(verify_code) == 6 and verify_code.isdigit()
+
+    # Unverified user cannot sign in before confirming their email.
+    unverified_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": password},
+    )
+    assert unverified_login.status_code == 403
+
+    # Wrong 6-digit code must fail and keep account unverified.
+    wrong_code = "000000" if verify_code != "000000" else "999999"
+    bad_verify_res = client.post(
+        "/api/v1/auth/verify-email",
+        json={"email": email, "code": wrong_code},
+    )
+    assert bad_verify_res.status_code == 400
+
+    verify_res = client.post(
+        "/api/v1/auth/verify-email",
+        json={"email": email, "code": verify_code},
+    )
+    assert verify_res.status_code == 200
+
+    # Verification code is one-time use.
+    reuse_verify_res = client.post(
+        "/api/v1/auth/verify-email",
+        json={"email": email, "code": verify_code},
+    )
+    assert reuse_verify_res.status_code == 400
 
     login_res = client.post(
         "/api/v1/auth/login",
@@ -180,6 +211,11 @@ def test_lockout_and_driver_enablement_and_logout_all(auth_client, auth_session_
         "/api/v1/auth/register",
         json={"email": email, "password": password, "full_name": "Ali Hassan"},
     )
+    verify_res = client.post(
+        "/api/v1/auth/verify-email",
+        json={"email": email, "code": sent_tokens.pop(0)},
+    )
+    assert verify_res.status_code == 200
 
     for _ in range(5):
         wrong_res = client.post(
@@ -276,12 +312,17 @@ def test_forgot_and_reset_password_flow(auth_client, auth_session_factory):
     assert unknown_res.status_code == 200
     assert len(sent_tokens) == 0
 
-    # Register user and log in to obtain a refresh session
+    # Register user, verify email, and log in to obtain a refresh session
     reg = client.post(
         "/api/v1/auth/register",
         json={"email": email, "password": old_password, "full_name": "Reset Tester"},
     )
     assert reg.status_code == 201
+    verify = client.post(
+        "/api/v1/auth/verify-email",
+        json={"email": email, "code": sent_tokens.pop(0)},
+    )
+    assert verify.status_code == 200
     login_res = client.post(
         "/api/v1/auth/login",
         json={"email": email, "password": old_password},

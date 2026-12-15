@@ -1,4 +1,4 @@
-from fastapi import HTTPException, status
+from fastapi import BackgroundTasks, HTTPException, status
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
@@ -13,6 +13,7 @@ from schemas.booking import (
     RideRequestResponse,
 )
 from schemas.ride import RideLocationPoint
+from services import email_service
 from services.ride_service import apply_location_privacy
 
 
@@ -55,11 +56,53 @@ def map_proc_db_error(error: DBAPIError) -> HTTPException:
     raise error
 
 
+def _format_departure_utc(departure_time) -> str:
+    """Format a naive/aware UTC datetime consistently for email notifications."""
+    return departure_time.strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _schedule_booking_decision_email(
+    db: Session,
+    request_id: int,
+    event_type: str,
+    background_tasks: BackgroundTasks | None,
+) -> None:
+    """Queue a booking status notification email when BackgroundTasks is present."""
+    if background_tasks is None:
+        return
+    ctx = booking_repo.get_request_email_context(db, request_id)
+    if not ctx:
+        return
+
+    if event_type == "cancelled_by_passenger":
+        to_email = ctx["driver_email"]
+        recipient_name = ctx["driver_name"]
+        counterparty_name = ctx["passenger_name"]
+    else:
+        to_email = ctx["passenger_email"]
+        recipient_name = ctx["passenger_name"]
+        counterparty_name = ctx["driver_name"]
+
+    background_tasks.add_task(
+        email_service.send_booking_status_email,
+        to_email=to_email,
+        recipient_name=recipient_name,
+        event_type=event_type,
+        counterparty_name=counterparty_name,
+        pickup_name=ctx["pickup_name"],
+        dropoff_name=ctx["dropoff_name"],
+        departure_time_str=_format_departure_utc(ctx["departure_time"]),
+        seats=int(ctx["seats_requested"]),
+        ride_id=int(ctx["ride_id"]),
+    )
+
+
 def create_ride_request(
     db: Session,
     ride_id: int,
     passenger_id: int,
     payload: RideRequestCreate,
+    background_tasks: BackgroundTasks | None = None,
 ) -> RideRequestResponse:
     """Compute match score/detour and submit a ride request via usp_CreateRideRequest."""
     locations_map = ride_repo.get_accessible_locations_map(
@@ -112,10 +155,30 @@ def create_ride_request(
         raise map_proc_db_error(error)
 
     created = booking_repo.get_request_by_id(db, request_id)
+    if background_tasks is not None:
+        ctx = booking_repo.get_request_email_context(db, request_id)
+        if ctx:
+            background_tasks.add_task(
+                email_service.send_booking_request_received_email,
+                to_email=ctx["driver_email"],
+                driver_name=ctx["driver_name"],
+                passenger_name=ctx["passenger_name"],
+                pickup_name=ctx["pickup_name"],
+                dropoff_name=ctx["dropoff_name"],
+                departure_time_str=_format_departure_utc(ctx["departure_time"]),
+                seats_requested=int(ctx["seats_requested"]),
+                match_score=ctx["match_score"],
+                ride_id=int(ctx["ride_id"]),
+            )
     return to_request_response(created)
 
 
-def accept_ride_request(db: Session, request_id: int, driver_id: int) -> RideRequestResponse:
+def accept_ride_request(
+    db: Session,
+    request_id: int,
+    driver_id: int,
+    background_tasks: BackgroundTasks | None = None,
+) -> RideRequestResponse:
     """Atomically accept a pending ride request via usp_AcceptRideRequest."""
     try:
         booking_repo.accept_request_via_proc(db, request_id, driver_id)
@@ -123,10 +186,16 @@ def accept_ride_request(db: Session, request_id: int, driver_id: int) -> RideReq
         raise map_proc_db_error(error)
 
     updated = booking_repo.get_request_by_id(db, request_id)
+    _schedule_booking_decision_email(db, request_id, "accepted", background_tasks)
     return to_request_response(updated)
 
 
-def reject_ride_request(db: Session, request_id: int, driver_id: int) -> RideRequestResponse:
+def reject_ride_request(
+    db: Session,
+    request_id: int,
+    driver_id: int,
+    background_tasks: BackgroundTasks | None = None,
+) -> RideRequestResponse:
     """Reject a pending ride request via usp_RejectRideRequest."""
     try:
         booking_repo.reject_request_via_proc(db, request_id, driver_id)
@@ -134,10 +203,16 @@ def reject_ride_request(db: Session, request_id: int, driver_id: int) -> RideReq
         raise map_proc_db_error(error)
 
     updated = booking_repo.get_request_by_id(db, request_id)
+    _schedule_booking_decision_email(db, request_id, "rejected", background_tasks)
     return to_request_response(updated)
 
 
-def cancel_booking(db: Session, request_id: int, passenger_id: int) -> RideRequestResponse:
+def cancel_booking(
+    db: Session,
+    request_id: int,
+    passenger_id: int,
+    background_tasks: BackgroundTasks | None = None,
+) -> RideRequestResponse:
     """Cancel a pending request or confirmed booking via usp_CancelBooking."""
     try:
         booking_repo.cancel_booking_via_proc(db, request_id, passenger_id)
@@ -145,6 +220,7 @@ def cancel_booking(db: Session, request_id: int, passenger_id: int) -> RideReque
         raise map_proc_db_error(error)
 
     updated = booking_repo.get_request_by_id(db, request_id)
+    _schedule_booking_decision_email(db, request_id, "cancelled_by_passenger", background_tasks)
     return to_request_response(updated)
 
 

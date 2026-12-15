@@ -461,3 +461,55 @@ def get_user_ride_history(db: Session, user_id: int) -> tuple[list[dict], list[d
         .all()
     )
     return [dict(row) for row in driver_rows], [dict(row) for row in passenger_rows]
+
+
+def get_ride_cancel_email_context(db: Session, ride_id: int) -> dict | None:
+    """Fetch ride summary and affected pending/accepted passenger emails before cancellation."""
+    ride_row = (
+        db.execute(
+            text(
+                """
+                SELECT
+                    r.ride_id,
+                    r.departure_time,
+                    COALESCE(up.full_name, u.email) AS driver_name,
+                    lo.name AS origin_name,
+                    ld.name AS destination_name
+                FROM dbo.rides r
+                JOIN dbo.users u ON u.user_id = r.driver_id
+                LEFT JOIN dbo.user_profiles up ON up.user_id = r.driver_id
+                JOIN dbo.locations lo ON lo.location_id = r.origin_location_id
+                JOIN dbo.locations ld ON ld.location_id = r.destination_location_id
+                WHERE r.ride_id = :ride_id
+                """
+            ),
+            {"ride_id": ride_id},
+        )
+        .mappings()
+        .first()
+    )
+    if ride_row is None:
+        return None
+
+    passengers = [
+        dict(row)
+        for row in db.execute(
+            text(
+                """
+                SELECT DISTINCT
+                    u.email AS passenger_email,
+                    COALESCE(up.full_name, u.email) AS passenger_name
+                FROM dbo.ride_requests rr
+                JOIN dbo.users u ON u.user_id = rr.passenger_id
+                LEFT JOIN dbo.user_profiles up ON up.user_id = rr.passenger_id
+                WHERE rr.ride_id = :ride_id
+                  AND rr.status IN ('Pending', 'Accepted')
+                """
+            ),
+            {"ride_id": ride_id},
+        ).mappings()
+    ]
+    return {
+        **dict(ride_row),
+        "passengers": passengers,
+    }

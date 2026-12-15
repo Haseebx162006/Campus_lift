@@ -5,6 +5,7 @@ from Models.DriverRequest import DriverRequest
 from Models.User import User
 from Models.UserProfile import UserProfile
 from core.deps import get_current_user
+from core.security import normalize_role
 from db.database import get_db
 from repositories import auth_repo
 from schemas.admin import DriverRequestCreate, DriverRequestItem
@@ -32,7 +33,7 @@ def get_my_profile(
         user_id=current_user.user_id,
         university_id=current_user.university_id,
         email=current_user.email,
-        role=current_user.role,
+        role=normalize_role(current_user.role),
         is_email_verified=current_user.is_email_verified,
         full_name=profile.full_name,
         phone=profile.phone,
@@ -67,7 +68,7 @@ def update_my_profile(
         user_id=current_user.user_id,
         university_id=current_user.university_id,
         email=current_user.email,
-        role=current_user.role,
+        role=normalize_role(current_user.role),
         is_email_verified=current_user.is_email_verified,
         full_name=profile.full_name,
         phone=profile.phone,

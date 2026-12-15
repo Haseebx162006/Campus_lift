@@ -1,5 +1,5 @@
 from datetime import datetime
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from Models.User import User
@@ -113,11 +113,17 @@ def complete_ride(
 @router.post("/{ride_id}/cancel", response_model=RideDetailResponse)
 def cancel_ride(
     ride_id: int,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(require_driver),
     db: Session = Depends(get_db),
 ) -> RideDetailResponse:
     """Cancel a Scheduled ride and notify affected passengers."""
-    return ride_service.cancel_ride(db, ride_id, current_user.user_id)
+    return ride_service.cancel_ride(
+        db,
+        ride_id,
+        current_user.user_id,
+        background_tasks=background_tasks,
+    )
 
 
 @router.get("/{ride_id}/passengers", response_model=list[ConfirmedPassengerItem])

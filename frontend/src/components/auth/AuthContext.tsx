@@ -62,10 +62,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
     bootstrap();
+
+    function handleFocus() {
+      if (document.visibilityState === "visible") {
+        void refreshUser();
+      }
+    }
+    window.addEventListener("focus", handleFocus);
     return () => {
       active = false;
+      window.removeEventListener("focus", handleFocus);
     };
-  }, [pathname, router]);
+  }, [pathname, router, refreshUser]);
 
   const logout = useCallback(async () => {
     await signOutCurrent();

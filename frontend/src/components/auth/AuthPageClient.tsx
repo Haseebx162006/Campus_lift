@@ -14,6 +14,7 @@ import {
   KeyRound,
   Lock,
   LogOut,
+  MailCheck,
   ShieldCheck,
 } from "lucide-react";
 import RotatingText from "@/components/RotatingText";
@@ -27,12 +28,14 @@ import {
   refreshAccessToken,
   registerUser,
   requestPasswordReset,
+  resendVerificationEmail,
   resetPasswordWithToken,
   storeAccessToken,
+  verifyEmailCode,
   type UserProfile,
 } from "@/lib/auth";
 
-type AuthMode = "login" | "register" | "forgot" | "reset";
+type AuthMode = "login" | "register" | "forgot" | "reset" | "verify";
 
 const ROTATING_ADJECTIVES = ["verified.", "corridor-matched.", "private.", "campus-only."];
 
@@ -41,6 +44,7 @@ export function AuthPageClient({ defaultMode }: { defaultMode?: AuthMode } = {})
   const searchParams = useSearchParams();
   const initialMode = searchParams.get("mode");
   const initialToken = searchParams.get("token") ?? "";
+  const initialEmail = searchParams.get("email") ?? "";
   const rawNext = searchParams.get("next");
   const safeNext =
     rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
@@ -51,9 +55,11 @@ export function AuthPageClient({ defaultMode }: { defaultMode?: AuthMode } = {})
       ? "register"
       : initialMode === "forgot"
         ? "forgot"
-        : initialMode === "reset" || initialToken
-          ? "reset"
-          : "login");
+        : initialMode === "verify"
+          ? "verify"
+          : initialMode === "reset" || initialToken
+            ? "reset"
+            : "login");
 
   const [mode, setMode] = useState<AuthMode>(resolvedInitialMode);
 
@@ -62,10 +68,17 @@ export function AuthPageClient({ defaultMode }: { defaultMode?: AuthMode } = {})
   const [showLoginPw, setShowLoginPw] = useState(false);
 
   const [forgotEmail, setForgotEmail] = useState("");
-  const [resetToken, setResetToken] = useState(initialToken);
+  const [resetToken, setResetToken] = useState(
+    resolvedInitialMode === "reset" ? initialToken : ""
+  );
   const [resetPassword, setResetPassword] = useState("");
   const [resetConfirmPassword, setResetConfirmPassword] = useState("");
   const [showResetPw, setShowResetPw] = useState(false);
+
+  const [verifyEmail, setVerifyEmail] = useState(
+    resolvedInitialMode === "verify" ? initialEmail : ""
+  );
+  const [verifyCode, setVerifyCode] = useState("");
 
   const [regName, setRegName] = useState("");
   const [regEmail, setRegEmail] = useState("");
@@ -135,7 +148,11 @@ export function AuthPageClient({ defaultMode }: { defaultMode?: AuthMode } = {})
         router.replace(safeNext);
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Unable to sign in.");
+      const msg = err instanceof Error ? err.message : "Unable to sign in.";
+      setErrorMsg(msg);
+      if (msg.toLowerCase().includes("not verified")) {
+        setVerifyEmail(loginEmail.trim().toLowerCase());
+      }
     } finally {
       setSubmitting(false);
     }
@@ -169,10 +186,13 @@ export function AuthPageClient({ defaultMode }: { defaultMode?: AuthMode } = {})
         department: regDepartment || undefined,
         university_id_number: regUniversityId || undefined,
       });
-      setLoginEmail(regEmail.trim().toLowerCase());
+      const normalizedEmail = regEmail.trim().toLowerCase();
+      setLoginEmail(normalizedEmail);
+      setVerifyEmail(normalizedEmail);
+      setVerifyCode("");
       setLoginPassword("");
       setSuccessMsg(res.message);
-      setMode("login");
+      setMode("verify");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Registration failed.");
     } finally {
@@ -238,6 +258,74 @@ export function AuthPageClient({ defaultMode }: { defaultMode?: AuthMode } = {})
       setMode("login");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not reset password.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleVerifyCodeSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    const normalizedEmail = verifyEmail.trim().toLowerCase();
+    const cleanedCode = verifyCode.trim();
+    if (!isCuiLahoreEmail(normalizedEmail)) {
+      setErrorMsg("Only @cuilahore.edu.pk email addresses are allowed.");
+      return;
+    }
+    if (!/^\d{6}$/.test(cleanedCode)) {
+      setErrorMsg("Enter the 6-digit verification code sent to your email.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await verifyEmailCode(normalizedEmail, cleanedCode);
+      setVerifyCode("");
+      setLoginEmail(normalizedEmail);
+
+      if (regPassword && regEmail.trim().toLowerCase() === normalizedEmail) {
+        const pendingPassword = regPassword;
+        setRegPassword("");
+        try {
+          const tokens = await loginWithPassword(normalizedEmail, pendingPassword);
+          const profile = await fetchCurrentUser(tokens.access_token);
+          setUser(profile);
+          if (safeNext) {
+            router.replace(safeNext);
+          }
+          return;
+        } catch {
+          // Account is verified; fall back to sign-in screen if auto-login did not complete.
+        }
+      }
+
+      setSuccessMsg(res.message);
+      setMode("login");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Invalid or expired verification code.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleResendVerificationCode() {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    const normalizedEmail = verifyEmail.trim().toLowerCase();
+    if (!isCuiLahoreEmail(normalizedEmail)) {
+      setErrorMsg("Enter your @cuilahore.edu.pk email address first.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await resendVerificationEmail(normalizedEmail);
+      setSuccessMsg(res.message);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not resend verification code.");
     } finally {
       setSubmitting(false);
     }
@@ -427,7 +515,20 @@ export function AuthPageClient({ defaultMode }: { defaultMode?: AuthMode } = {})
                       role="alert"
                       className="mb-4 rounded-xl border border-[#c2343f]/35 bg-[#fce7e9] px-3.5 py-2.5 text-sm font-medium text-[#c2343f]"
                     >
-                      {errorMsg}
+                      <p>{errorMsg}</p>
+                      {mode === "login" && errorMsg.toLowerCase().includes("not verified") && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setVerifyEmail(loginEmail.trim().toLowerCase());
+                            setVerifyCode("");
+                            switchMode("verify");
+                          }}
+                          className="mt-1.5 text-xs font-bold text-[#172a46] underline"
+                        >
+                          Enter verification code
+                        </button>
+                      )}
                     </div>
                   )}
 
@@ -813,6 +914,93 @@ export function AuthPageClient({ defaultMode }: { defaultMode?: AuthMode } = {})
                         <span>Back to sign in</span>
                       </button>
                     </form>
+                  )}
+
+                  {mode === "verify" && (
+                    <div className="flex flex-col gap-4">
+                      <div className="rounded-xl border border-[#d6e8f5] bg-[#f2f7fc] p-3.5">
+                        <div className="flex items-center gap-2 text-sm font-bold text-[#172a46]">
+                          <MailCheck className="h-4 w-4 text-[#1d7a46]" aria-hidden="true" />
+                          <span>Enter verification code</span>
+                        </div>
+                        <p className="mt-1 text-xs leading-relaxed text-[#3c5072]">
+                          Enter the 6-digit code sent to your @cuilahore.edu.pk email to activate your account. Unverified accounts cannot sign in.
+                        </p>
+                      </div>
+
+                      <form onSubmit={handleVerifyCodeSubmit} className="flex flex-col gap-3.5">
+                        <div>
+                          <label
+                            htmlFor="verify-email"
+                            className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#3c5072]"
+                          >
+                            Institutional Email
+                          </label>
+                          <input
+                            id="verify-email"
+                            type="email"
+                            required
+                            autoComplete="email"
+                            value={verifyEmail}
+                            onChange={(e) => setVerifyEmail(e.target.value)}
+                            placeholder="student@cuilahore.edu.pk"
+                            className="h-10 w-full rounded-xl border border-[#b3cbe2] bg-white px-3.5 text-sm text-[#172a46] focus-visible:outline-2 focus-visible:outline-[#2563a8]"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="verify-code"
+                            className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#3c5072]"
+                          >
+                            6-Digit Verification Code
+                          </label>
+                          <input
+                            id="verify-code"
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            required
+                            maxLength={6}
+                            pattern="\d{6}"
+                            value={verifyCode}
+                            onChange={(e) =>
+                              setVerifyCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                            }
+                            placeholder="000000"
+                            className="h-12 w-full rounded-xl border-2 border-[#172a46] bg-[#fffbe6] px-3.5 text-center font-mono text-xl font-bold tracking-[0.4em] text-[#172a46] placeholder:text-[#5a6a84]/40 focus-visible:outline-2 focus-visible:outline-[#2563a8]"
+                          />
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={submitting}
+                          className="btn-press btn-hl-yellow inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#f7e64a] text-sm font-bold text-[#172a46] disabled:opacity-55"
+                        >
+                          <span>{submitting ? "Activating account..." : "Verify & Activate Account"}</span>
+                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </form>
+
+                      <div className="flex items-center justify-between border-t border-[#d6e8f5] pt-3 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => switchMode("login")}
+                          className="inline-flex items-center gap-1 font-semibold text-[#3c5072] hover:text-[#172a46]"
+                        >
+                          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Back to sign in</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={handleResendVerificationCode}
+                          className="font-bold text-[#2563a8] hover:text-[#172a46] hover:underline disabled:opacity-55"
+                        >
+                          Resend code
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </div>
               )}

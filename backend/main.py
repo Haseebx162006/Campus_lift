@@ -15,7 +15,6 @@ from routes.vehicles import router as vehicles_router
 
 
 def create_app() -> FastAPI:
-    """Create and configure the CampusLift FastAPI application."""
     application = FastAPI(title="CampusLift API", version="0.1.0")
     application.state.limiter = limiter
     application.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)

@@ -12,6 +12,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { isAdminRole } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import type { AdminUserItem } from "./types";
 
@@ -152,12 +153,12 @@ export function UsersManagementTable({
                         <span
                           className={cn(
                             "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold",
-                            u.role === "Admin"
+                            isAdminRole(u.role)
                               ? "border-[#172a46] bg-[#f7e64a] text-[#172a46]"
                               : "border-[#b3cbe2] bg-[#f2f7fc] text-[#3c5072]"
                           )}
                         >
-                          {u.role === "Admin" && (
+                          {isAdminRole(u.role) && (
                             <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                           )}
                           {u.role}
@@ -307,7 +308,7 @@ export function UsersManagementTable({
                     <span
                       className={cn(
                         "inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold",
-                        u.role === "Admin"
+                        isAdminRole(u.role)
                           ? "border-[#172a46] bg-[#f7e64a] text-[#172a46]"
                           : "border-[#b3cbe2] bg-[#f2f7fc] text-[#3c5072]"
                       )}

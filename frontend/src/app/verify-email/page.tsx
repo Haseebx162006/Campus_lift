@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function VerifyEmailPage() {
   return (
     <Suspense fallback={<div className="paper-grid min-h-dvh bg-white" />}>
-      <AuthPageClient />
+      <AuthPageClient defaultMode="verify" />
     </Suspense>
   );
 }

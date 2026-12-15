@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 14
     verification_token_expire_hours: int = 24
+    verification_code_expire_minutes: int = 15
     password_reset_token_expire_minutes: int = 60
     max_failed_login_attempts: int = 5
     lockout_minutes: int = 15
@@ -16,16 +17,15 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     osrm_base_url: str = ""
     frontend_url: str = "http://localhost:3000"
-    smtp_host: str = ""
-    smtp_port: int = 587
-    smtp_user: str = ""
-    smtp_password: str = ""
-    smtp_from_email: str = "noreply@cuilahore.edu.pk"
+    gmail_client_id: str = ""
+    gmail_client_secret: str = ""
+    gmail_refresh_token: str = ""
+    gmail_sender_email: str = ""
+    gmail_sender_name: str = "CampusLift"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
 @lru_cache
 def get_settings() -> Settings:
-    """Return cached application settings loaded from environment."""
     return Settings()

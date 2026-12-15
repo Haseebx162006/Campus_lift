@@ -1,7 +1,6 @@
 from datetime import datetime, timedelta, timezone
-from email.message import EmailMessage
+import hmac
 import logging
-import smtplib
 import uuid
 
 from fastapi import HTTPException, status
@@ -11,14 +10,18 @@ from core.config import get_settings
 from core.security import (
     create_access_token,
     generate_random_token,
+    generate_verification_code,
     hash_password,
     hash_token,
+    hash_verification_code,
     is_allowed_university_email,
     normalize_email,
+    normalize_role,
     verify_password,
 )
 from repositories import auth_repo
 from schemas.auth import LoginRequest, RegisterRequest, TokenResponse
+from services import email_service
 
 
 logger = logging.getLogger(__name__)
@@ -29,61 +32,18 @@ def utcnow_naive() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-def _send_smtp_email(to_email: str, subject: str, body: str) -> None:
-    """Send a plain-text email via SMTP when configured."""
-    settings = get_settings()
-    message = EmailMessage()
-    message["Subject"] = subject
-    message["From"] = settings.smtp_from_email
-    message["To"] = to_email
-    message.set_content(body)
-
-    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as client:
-        client.starttls()
-        if settings.smtp_user:
-            client.login(settings.smtp_user, settings.smtp_password)
-        client.send_message(message)
-
-
 def send_verification_email(to_email: str, raw_token: str) -> None:
-    """Send verification email via SMTP when configured, otherwise log the link."""
-    settings = get_settings()
-    verification_url = f"{settings.frontend_url.rstrip('/')}/verify-email?token={raw_token}"
-
-    if not settings.smtp_host:
-        logger.info("Verification link for %s: %s", to_email, verification_url)
-        return
-
-    _send_smtp_email(
-        to_email=to_email,
-        subject="Verify your CampusLift account",
-        body=f"Click the link below to verify your @cuilahore.edu.pk account:\n\n{verification_url}\n",
-    )
+    """Send verification email via Gmail API when configured, otherwise log the link."""
+    email_service.send_verification_email(to_email, raw_token)
 
 
 def send_password_reset_email(to_email: str, raw_token: str) -> None:
-    """Send password reset email via SMTP when configured, otherwise log the link."""
-    settings = get_settings()
-    reset_url = f"{settings.frontend_url.rstrip('/')}/reset-password?token={raw_token}"
-
-    if not settings.smtp_host:
-        logger.info("Password reset link for %s: %s", to_email, reset_url)
-        return
-
-    _send_smtp_email(
-        to_email=to_email,
-        subject="Reset your CampusLift password",
-        body=(
-            "We received a request to reset your CampusLift password.\n\n"
-            f"Open this link within {settings.password_reset_token_expire_minutes} minutes:\n"
-            f"{reset_url}\n\n"
-            "If you did not request a password reset, you can safely ignore this email.\n"
-        ),
-    )
+    """Send password reset email via Gmail API when configured, otherwise log the link."""
+    email_service.send_password_reset_email(to_email, raw_token)
 
 
 def register_user(db: Session, payload: RegisterRequest) -> str:
-    """Register a new @cuilahore.edu.pk user for immediate password login."""
+    """Register a new @cuilahore.edu.pk user and send an email verification link."""
     settings = get_settings()
     email = normalize_email(payload.email)
     if not is_allowed_university_email(email):
@@ -108,6 +68,11 @@ def register_user(db: Session, payload: RegisterRequest) -> str:
             detail="An account with this email already exists.",
         )
 
+    verification_code = generate_verification_code()
+    verification_expires_at = utcnow_naive() + timedelta(
+        minutes=settings.verification_code_expire_minutes
+    )
+
     auth_repo.create_user_with_profile(
         db,
         university_id=university.university_id,
@@ -117,36 +82,63 @@ def register_user(db: Session, payload: RegisterRequest) -> str:
         phone=payload.phone,
         university_id_number=payload.university_id_number,
         department=payload.department,
-        is_email_verified=True,
+        is_email_verified=False,
+        verification_token_hash=hash_verification_code(email, verification_code),
+        verification_expires_at=verification_expires_at,
     )
     db.commit()
-    return ""
+    send_verification_email(email, verification_code)
+    return verification_code
 
 
-def verify_email_token(db: Session, raw_token: str) -> None:
-    """Verify a user's email address using the one-time verification token."""
-    user = auth_repo.get_user_by_verification_token_hash(db, hash_token(raw_token))
-    if user is None or user.verification_expires_at is None:
+def verify_email_code(db: Session, raw_email: str, raw_code: str) -> None:
+    """Verify a user's email address using their 6-digit verification code."""
+    email = normalize_email(raw_email)
+    if not is_allowed_university_email(email):
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid verification token.",
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only @cuilahore.edu.pk email addresses are allowed.",
         )
 
-    if user.verification_expires_at < utcnow_naive():
+    user = auth_repo.get_user_by_email(db, email)
+    if (
+        user is None
+        or not user.is_active
+        or user.verification_token_hash is None
+        or user.verification_expires_at is None
+    ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Verification token has expired.",
+            detail="Invalid or expired verification code.",
+        )
+
+    now = utcnow_naive()
+    if user.verification_expires_at < now:
+        user.verification_token_hash = None
+        user.verification_expires_at = None
+        user.updated_at = now
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Verification code has expired. Please request a new code.",
+        )
+
+    expected_hash = hash_verification_code(email, raw_code)
+    if not hmac.compare_digest(user.verification_token_hash, expected_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid verification code.",
         )
 
     user.is_email_verified = True
     user.verification_token_hash = None
     user.verification_expires_at = None
-    user.updated_at = utcnow_naive()
+    user.updated_at = now
     db.commit()
 
 
 def resend_verification(db: Session, raw_email: str) -> None:
-    """Generate and send a fresh verification token for an unverified @cuilahore.edu.pk user."""
+    """Generate and send a fresh 6-digit verification code for an unverified user."""
     settings = get_settings()
     email = normalize_email(raw_email)
     if not is_allowed_university_email(email):
@@ -159,14 +151,14 @@ def resend_verification(db: Session, raw_email: str) -> None:
     if user is None or not user.is_active or user.is_email_verified:
         return
 
-    raw_token = generate_random_token()
-    user.verification_token_hash = hash_token(raw_token)
+    verification_code = generate_verification_code()
+    user.verification_token_hash = hash_verification_code(email, verification_code)
     user.verification_expires_at = utcnow_naive() + timedelta(
-        hours=settings.verification_token_expire_hours
+        minutes=settings.verification_code_expire_minutes
     )
     user.updated_at = utcnow_naive()
     db.commit()
-    send_verification_email(email, raw_token)
+    send_verification_email(email, verification_code)
 
 
 def login_user(
@@ -215,6 +207,12 @@ def login_user(
             detail="Invalid email or password.",
         )
 
+    if not user.is_email_verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Email address is not verified. Please check your inbox or resend the verification email.",
+        )
+
     profile = auth_repo.get_user_profile(db, user.user_id)
     can_drive = bool(profile.can_drive) if profile else False
 
@@ -237,7 +235,7 @@ def login_user(
 
     access_token = create_access_token(
         user_id=user.user_id,
-        role=user.role,
+        role=normalize_role(user.role),
         can_drive=can_drive,
         email=user.email,
     )
@@ -318,7 +316,7 @@ def refresh_session(
 
     access_token = create_access_token(
         user_id=user.user_id,
-        role=user.role,
+        role=normalize_role(user.role),
         can_drive=can_drive,
         email=user.email,
     )

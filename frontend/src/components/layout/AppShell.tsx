@@ -22,6 +22,7 @@ import {
 import { useAuth } from "@/components/auth/AuthContext";
 import { useChat } from "@/components/chat/ChatContext";
 import { CampusLiftMark } from "@/components/landing/CampusLiftMark";
+import { isAdminRole } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -42,10 +43,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  const navItems =
-    user?.role === "Admin"
-      ? [...NAV_ITEMS, { href: "/admin", label: "Admin", icon: ShieldCheck }]
-      : NAV_ITEMS;
+  const isAdmin = isAdminRole(user?.role);
+  const navItems = isAdmin
+    ? [...NAV_ITEMS, { href: "/admin", label: "Admin", icon: ShieldCheck }]
+    : NAV_ITEMS;
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -126,11 +127,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 "hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold sm:inline-flex",
                 user.can_drive
                   ? "border-[#1d7a46]/30 bg-[#e1f3e8] text-[#1d7a46]"
-                  : "border-[#b3cbe2] bg-[#f2f7fc] text-[#3c5072]"
+                  : isAdmin
+                    ? "border-[#172a46] bg-[#f7e64a] text-[#172a46]"
+                    : "border-[#b3cbe2] bg-[#f2f7fc] text-[#3c5072]"
               )}
             >
               <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{user.can_drive ? "Driver Mode" : "Passenger"}</span>
+              <span>{user.can_drive ? "Driver Mode" : isAdmin ? "Admin" : "Passenger"}</span>
             </span>
 
             <Link
@@ -220,7 +223,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <span>{user.full_name} (Profile)</span>
                 </span>
                 <span className="text-xs opacity-80">
-                  {user.can_drive ? "Driver" : "Passenger"}
+                  {user.can_drive ? "Driver" : isAdmin ? "Admin" : "Passenger"}
                 </span>
               </Link>
 

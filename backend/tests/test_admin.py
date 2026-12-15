@@ -61,8 +61,15 @@ def admin_session_factory():
 
 
 @pytest.fixture()
-def admin_client(admin_session_factory):
-    """Create a TestClient with rate limits disabled."""
+def admin_client(admin_session_factory, monkeypatch):
+    """Create a TestClient with rate limits disabled and verification token capture."""
+    tokens_by_email: dict[str, str] = {}
+
+    def fake_send_verification(to_email: str, raw_token: str) -> None:
+        tokens_by_email[to_email] = raw_token
+
+    monkeypatch.setattr(auth_service, "send_verification_email", fake_send_verification)
+
     def override_get_db():
         db = admin_session_factory()
         try:
@@ -73,6 +80,7 @@ def admin_client(admin_session_factory):
     limiter.enabled = False
     app.dependency_overrides[get_db] = override_get_db
     with TestClient(app) as client:
+        client.verify_tokens = tokens_by_email  # type: ignore[attr-defined]
         yield client, admin_session_factory
     app.dependency_overrides.clear()
     limiter.enabled = True
@@ -94,6 +102,10 @@ def _register_and_login(
         },
     )
     assert reg.status_code == 201
+
+    code = client.verify_tokens[email]  # type: ignore[attr-defined]
+    verify = client.post("/api/v1/auth/verify-email", json={"email": email, "code": code})
+    assert verify.status_code == 200
 
     login = client.post(
         "/api/v1/auth/login",
@@ -305,3 +317,26 @@ def test_driver_request_and_admin_panel_workflow(admin_client):
     assert deleted.status_code == 200
     assert deleted.json()["message"] == "User deleted successfully."
     assert client.get("/api/v1/users/me", headers=s3_headers).status_code == 403
+
+
+def test_lowercase_admin_role_is_normalized_and_accepted(admin_client):
+    client, session_factory = admin_client
+    token = _register_and_login(
+        client, "lowercase.admin@cuilahore.edu.pk", "Lowercase Admin", "CS"
+    )
+    db = session_factory()
+    try:
+        user = db.query(User).filter(User.email == "lowercase.admin@cuilahore.edu.pk").first()
+        assert user is not None
+        user.role = "admin"
+        db.commit()
+    finally:
+        db.close()
+
+    headers = {"Authorization": f"Bearer {token}"}
+    me = client.get("/api/v1/users/me", headers=headers)
+    assert me.status_code == 200
+    assert me.json()["role"] == "Admin"
+
+    stats = client.get("/api/v1/admin/stats", headers=headers)
+    assert stats.status_code == 200

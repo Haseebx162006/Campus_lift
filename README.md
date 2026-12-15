@@ -121,12 +121,13 @@ COOKIE_SECURE=false
 # Optional: OSRM driving route service (falls back to densified straight segments if omitted)
 OSRM_BASE_URL=
 
-# Optional: SMTP settings for verification & password-reset emails (logs links if omitted)
-SMTP_HOST=
-SMTP_PORT=587
-SMTP_USER=
-SMTP_PASSWORD=
-SMTP_FROM_EMAIL=noreply@cuilahore.edu.pk
+# Optional: Gmail API OAuth 2.0 credentials for verification, password reset & ride notification emails
+# (falls back to logging links when omitted)
+GMAIL_CLIENT_ID=
+GMAIL_CLIENT_SECRET=
+GMAIL_REFRESH_TOKEN=
+GMAIL_SENDER_EMAIL=
+GMAIL_SENDER_NAME=CampusLift
 ```
 
 Run database migrations and start the FastAPI server:

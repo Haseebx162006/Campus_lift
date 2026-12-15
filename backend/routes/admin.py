@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -9,6 +9,7 @@ from Models.Ride import Ride
 from Models.User import User
 from Models.UserProfile import UserProfile
 from core.deps import require_role
+from core.security import normalize_role
 from db.database import get_db
 from schemas.admin import (
     AdminStatsResponse,
@@ -16,6 +17,7 @@ from schemas.admin import (
     DriverRequestItem,
 )
 from schemas.auth import MessageResponse
+from services import email_service
 
 
 router = APIRouter(
@@ -53,7 +55,7 @@ def _to_admin_user_item(user: User, profile: UserProfile) -> AdminUserItem:
         user_id=user.user_id,
         email=user.email,
         full_name=profile.full_name,
-        role=user.role,
+        role=normalize_role(user.role),
         department=profile.department,
         is_active=user.is_active,
         is_email_verified=user.is_email_verified,
@@ -79,6 +81,7 @@ def _review_driver_request(
     request_id: int,
     admin_user: User,
     new_status: str,
+    background_tasks: BackgroundTasks | None = None,
 ) -> DriverRequestItem:
     row = (
         db.query(DriverRequest, User, UserProfile)
@@ -108,6 +111,14 @@ def _review_driver_request(
 
     db.commit()
     db.refresh(req)
+    if background_tasks is not None:
+        background_tasks.add_task(
+            email_service.send_driver_request_status_email,
+            to_email=user.email,
+            full_name=profile.full_name,
+            status=new_status,
+            note=req.note,
+        )
     return _to_driver_request_item(req, user, profile)
 
 
@@ -157,21 +168,35 @@ def list_driver_requests(
 @router.post("/driver-requests/{request_id}/approve", response_model=DriverRequestItem)
 def approve_driver_request(
     request_id: int,
+    background_tasks: BackgroundTasks,
     current_admin: User = Depends(require_role("Admin")),
     db: Session = Depends(get_db),
 ) -> DriverRequestItem:
     """Approve a pending driver request and enable can_drive on the user's profile."""
-    return _review_driver_request(db, request_id, current_admin, "Approved")
+    return _review_driver_request(
+        db,
+        request_id,
+        current_admin,
+        "Approved",
+        background_tasks=background_tasks,
+    )
 
 
 @router.post("/driver-requests/{request_id}/reject", response_model=DriverRequestItem)
 def reject_driver_request(
     request_id: int,
+    background_tasks: BackgroundTasks,
     current_admin: User = Depends(require_role("Admin")),
     db: Session = Depends(get_db),
 ) -> DriverRequestItem:
     """Reject a pending driver request."""
-    return _review_driver_request(db, request_id, current_admin, "Rejected")
+    return _review_driver_request(
+        db,
+        request_id,
+        current_admin,
+        "Rejected",
+        background_tasks=background_tasks,
+    )
 
 
 @router.get("/users", response_model=list[AdminUserItem])

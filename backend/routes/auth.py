@@ -44,21 +44,23 @@ def register(
     payload: RegisterRequest,
     db: Session = Depends(get_db),
 ) -> MessageResponse:
-    """Register a @cuilahore.edu.pk user and send an email verification link."""
+    """Register a @cuilahore.edu.pk user and send a 6-digit email verification code."""
     auth_service.register_user(db, payload)
     return MessageResponse(
-        message="Registration successful. You can now sign in with your password."
+        message="Registration successful. Enter the 6-digit verification code sent to your @cuilahore.edu.pk email."
     )
 
 
 @router.post("/verify-email", response_model=MessageResponse)
+@limiter.limit("5/minute")
 def verify_email(
+    request: Request,
     payload: VerifyEmailRequest,
     db: Session = Depends(get_db),
 ) -> MessageResponse:
-    """Confirm an account's email address using its verification token."""
-    auth_service.verify_email_token(db, payload.token)
-    return MessageResponse(message="Email verified successfully. You can now log in.")
+    """Confirm and activate an account using its 6-digit email verification code."""
+    auth_service.verify_email_code(db, payload.email, payload.code)
+    return MessageResponse(message="Email verified! Your account is now active and you can sign in.")
 
 
 @router.post("/resend-verification", response_model=MessageResponse)
@@ -68,10 +70,10 @@ def resend_verification(
     payload: ResendVerificationRequest,
     db: Session = Depends(get_db),
 ) -> MessageResponse:
-    """Resend verification email for an unverified @cuilahore.edu.pk account."""
+    """Resend verification code for an unverified @cuilahore.edu.pk account."""
     auth_service.resend_verification(db, payload.email)
     return MessageResponse(
-        message="If the account exists and is unverified, a verification link has been sent."
+        message="If the account exists and is unverified, a new 6-digit verification code has been sent."
     )
 
 

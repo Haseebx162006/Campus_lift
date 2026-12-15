@@ -12,7 +12,7 @@ def get_active_university_by_domain(db: Session, email_domain: str) -> Universit
     """Return an active university matching email_domain."""
     return (
         db.query(University)
-        .filter(University.email_domain == email_domain, University.is_active == True)  # noqa: E712
+        .filter(University.email_domain == email_domain, University.is_active == True) 
         .first()
     )
 

@@ -22,7 +22,17 @@ class RegisterRequest(BaseModel):
 
 
 class VerifyEmailRequest(BaseModel):
-    token: str = Field(..., min_length=10)
+    email: EmailStr
+    code: str = Field(..., min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+    @field_validator("email")
+    @classmethod
+    def check_cui_email(cls, value: str) -> str:
+        """Restrict verification strictly to @cuilahore.edu.pk addresses."""
+        normalized = normalize_email(value)
+        if not is_allowed_university_email(normalized):
+            raise ValueError("Only @cuilahore.edu.pk email addresses are allowed.")
+        return normalized
 
 
 class ResendVerificationRequest(BaseModel):

@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta
-from fastapi import HTTPException, status
+from fastapi import BackgroundTasks, HTTPException, status
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
@@ -15,6 +15,7 @@ from schemas.ride import (
     RideUpdateRequest,
     WaypointResponse,
 )
+from services import email_service
 from services.auth_service import utcnow_naive
 from services.matching_service import normalize_to_naive_utc
 from services.route_builder import build_route_linestring
@@ -299,9 +300,19 @@ def complete_ride(db: Session, ride_id: int, driver_id: int) -> RideDetailRespon
     return get_ride_details(db, ride_id, viewer_id=driver_id)
 
 
-def cancel_ride(db: Session, ride_id: int, driver_id: int) -> RideDetailResponse:
+def cancel_ride(
+    db: Session,
+    ride_id: int,
+    driver_id: int,
+    background_tasks: BackgroundTasks | None = None,
+) -> RideDetailResponse:
     """Cancel a Scheduled ride and notify affected passengers via usp_CancelRide."""
     verify_ride_ownership(db, ride_id, driver_id)
+    cancel_ctx = (
+        ride_repo.get_ride_cancel_email_context(db, ride_id)
+        if background_tasks is not None
+        else None
+    )
     try:
         ride_repo.cancel_ride_via_proc(db, ride_id, driver_id)
     except DBAPIError as error:
@@ -312,6 +323,21 @@ def cancel_ride(db: Session, ride_id: int, driver_id: int) -> RideDetailResponse
                 detail="Only Scheduled rides can be cancelled.",
             )
         raise
+
+    if background_tasks is not None and cancel_ctx:
+        departure_str = cancel_ctx["departure_time"].strftime("%Y-%m-%d %H:%M UTC")
+        for passenger in cancel_ctx["passengers"]:
+            background_tasks.add_task(
+                email_service.send_ride_cancelled_email,
+                to_email=passenger["passenger_email"],
+                passenger_name=passenger["passenger_name"],
+                driver_name=cancel_ctx["driver_name"],
+                origin_name=cancel_ctx["origin_name"],
+                destination_name=cancel_ctx["destination_name"],
+                departure_time_str=departure_str,
+                ride_id=ride_id,
+            )
+
     return get_ride_details(db, ride_id, viewer_id=driver_id)
 
 

@@ -18,6 +18,19 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
+_CANONICAL_ROLES = {
+    "student": "Student",
+    "staff": "Staff",
+    "admin": "Admin",
+}
+
+
+def normalize_role(role: str | None) -> str:
+    """Return canonical role casing ('Student', 'Staff', 'Admin') regardless of SQL collation."""
+    cleaned = (role or "").strip()
+    return _CANONICAL_ROLES.get(cleaned.lower(), cleaned)
+
+
 def is_allowed_university_email(email: str) -> bool:
     """Return True only if the email domain matches the configured university domain."""
     normalized = normalize_email(email)
@@ -45,9 +58,19 @@ def generate_random_token() -> str:
     return secrets.token_urlsafe(32)
 
 
+def generate_verification_code() -> str:
+    """Generate a cryptographically random 6-digit numeric verification code."""
+    return f"{secrets.randbelow(1_000_000):06d}"
+
+
 def hash_token(raw_token: str) -> str:
     """Return the SHA-256 hex digest of a token."""
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def hash_verification_code(email: str, code: str) -> str:
+    """Bind a 6-digit verification code to its normalized email before SHA-256 hashing."""
+    return hash_token(f"{normalize_email(email)}:{code.strip()}")
 
 
 def create_access_token(user_id: int, role: str, can_drive: bool, email: str) -> str:
