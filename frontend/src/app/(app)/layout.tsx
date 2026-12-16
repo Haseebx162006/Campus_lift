@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { AuthProvider } from "@/components/auth/AuthContext";
 import { ChatProvider } from "@/components/chat/ChatContext";
+import { NotificationProvider } from "@/components/notifications/NotificationContext";
 import { AppShell } from "@/components/layout/AppShell";
 
 export default function AuthenticatedAppLayout({
@@ -18,7 +19,9 @@ export default function AuthenticatedAppLayout({
     >
       <AuthProvider>
         <ChatProvider>
-          <AppShell>{children}</AppShell>
+          <NotificationProvider>
+            <AppShell>{children}</AppShell>
+          </NotificationProvider>
         </ChatProvider>
       </AuthProvider>
     </Suspense>

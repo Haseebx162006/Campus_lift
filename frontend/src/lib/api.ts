@@ -721,3 +721,68 @@ export async function deleteAdminUser(
     method: "DELETE",
   });
 }
+
+export type NotificationType =
+  | "RequestReceived"
+  | "RequestAccepted"
+  | "RequestRejected"
+  | "RideCancelled"
+  | "NewMessage"
+  | "ReviewReceived"
+  | string;
+
+export interface NotificationItem {
+  notification_id: number;
+  type: NotificationType;
+  title: string;
+  body: string;
+  ref_type: string | null;
+  ref_id: number | null;
+  is_read: boolean;
+  created_at: string;
+  read_at: string | null;
+}
+
+export interface NotificationListResponse {
+  items: NotificationItem[];
+  unread_count: number;
+  total_count: number;
+}
+
+export async function listNotifications(params?: {
+  unreadOnly?: boolean;
+  limit?: number;
+  offset?: number;
+}): Promise<NotificationListResponse> {
+  const qs = new URLSearchParams();
+  if (params?.unreadOnly) qs.set("unread_only", "true");
+  if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+  const query = qs.toString();
+  return apiFetch<NotificationListResponse>(
+    `/api/v1/notifications${query ? `?${query}` : ""}`,
+    { method: "GET" }
+  );
+}
+
+export async function getNotificationUnreadCount(): Promise<{ unread_count: number }> {
+  return apiFetch<{ unread_count: number }>(
+    "/api/v1/notifications/unread-count",
+    { method: "GET" }
+  );
+}
+
+export async function markNotificationRead(
+  notificationId: number
+): Promise<NotificationItem> {
+  return apiFetch<NotificationItem>(
+    `/api/v1/notifications/${notificationId}/read`,
+    { method: "POST" }
+  );
+}
+
+export async function markAllNotificationsRead(): Promise<{ marked_count: number }> {
+  return apiFetch<{ marked_count: number }>("/api/v1/notifications/read-all", {
+    method: "POST",
+  });
+}

@@ -8,6 +8,7 @@ from routes.auth import router as auth_router
 from routes.chat import router as chat_router
 from routes.locations import router as locations_router
 from routes.matching import router as matching_router
+from routes.notifications import router as notifications_router
 from routes.requests import router as requests_router
 from routes.rides import router as rides_router
 from routes.users import router as users_router
@@ -27,6 +28,7 @@ def create_app() -> FastAPI:
     application.include_router(rides_router)
     application.include_router(requests_router)
     application.include_router(matching_router)
+    application.include_router(notifications_router)
     application.include_router(chat_router)
 
     @application.get("/health")

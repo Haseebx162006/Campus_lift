@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
   BadgeCheck,
+  Bell,
   Car,
   Compass,
   LayoutDashboard,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthContext";
 import { useChat } from "@/components/chat/ChatContext";
+import { useNotifications } from "@/components/notifications/NotificationContext";
 import { CampusLiftMark } from "@/components/landing/CampusLiftMark";
 import { isAdminRole } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -32,6 +34,7 @@ const NAV_ITEMS = [
   { href: "/rides/mine", label: "My Rides", icon: Route },
   { href: "/requests", label: "Requests", icon: TicketCheck },
   { href: "/chat", label: "Chat", icon: MessageSquare },
+  { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/vehicles", label: "Vehicles", icon: Car },
   { href: "/locations", label: "Locations", icon: MapPin },
 ];
@@ -40,6 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { user, loading, logout } = useAuth();
   const { totalUnread } = useChat();
+  const { unreadCount: unreadNotifications } = useNotifications();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -113,6 +117,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                     {item.href === "/chat" && totalUnread > 0 && (
                       <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#e04f5f] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
                         {totalUnread}
+                      </span>
+                    )}
+                    {item.href === "/notifications" && unreadNotifications > 0 && (
+                      <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#e04f5f] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                        {unreadNotifications}
                       </span>
                     )}
                   </Link>
@@ -200,6 +209,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                     {item.href === "/chat" && totalUnread > 0 && (
                       <span className="ml-auto inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#e04f5f] px-1.5 py-0.5 text-[11px] font-bold leading-none text-white">
                         {totalUnread}
+                      </span>
+                    )}
+                    {item.href === "/notifications" && unreadNotifications > 0 && (
+                      <span className="ml-auto inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#e04f5f] px-1.5 py-0.5 text-[11px] font-bold leading-none text-white">
+                        {unreadNotifications}
                       </span>
                     )}
                   </Link>

@@ -270,7 +270,7 @@ def refresh_session(
             detail="Invalid refresh token.",
         )
 
-    # Reuse of an already-rotated token indicates theft; revoke the entire session family.
+    
     if token_row.revoked_at is not None:
         auth_repo.revoke_refresh_token_family(db, str(token_row.family_id), now)
         db.commit()
