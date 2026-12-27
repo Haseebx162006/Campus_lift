@@ -22,9 +22,35 @@ def get_user_by_email(db: Session, email: str) -> User | None:
     return db.query(User).filter(User.email == email).first()
 
 
+def get_user_and_profile_by_email(db: Session, email: str) -> tuple[User, UserProfile | None] | None:
+    """Return a (User, UserProfile) tuple for email in a single query."""
+    row = (
+        db.query(User, UserProfile)
+        .outerjoin(UserProfile, UserProfile.user_id == User.user_id)
+        .filter(User.email == email)
+        .first()
+    )
+    if row is None:
+        return None
+    return row[0], row[1]
+
+
 def get_user_by_id(db: Session, user_id: int) -> User | None:
     """Return a user by primary key."""
     return db.query(User).filter(User.user_id == user_id).first()
+
+
+def get_user_and_profile_by_id(db: Session, user_id: int) -> tuple[User, UserProfile | None] | None:
+    """Return a (User, UserProfile) tuple for user_id in a single query."""
+    row = (
+        db.query(User, UserProfile)
+        .outerjoin(UserProfile, UserProfile.user_id == User.user_id)
+        .filter(User.user_id == user_id)
+        .first()
+    )
+    if row is None:
+        return None
+    return row[0], row[1]
 
 
 def get_user_by_verification_token_hash(db: Session, token_hash: str) -> User | None:

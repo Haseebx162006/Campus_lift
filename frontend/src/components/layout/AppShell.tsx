@@ -27,16 +27,19 @@ import { CampusLiftMark } from "@/components/landing/CampusLiftMark";
 import { isAdminRole } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
+const PRIMARY_NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/search", label: "Find Ride", icon: Compass },
   { href: "/rides/new", label: "Offer Ride", icon: PlusCircle },
   { href: "/rides/mine", label: "My Rides", icon: Route },
   { href: "/requests", label: "Requests", icon: TicketCheck },
   { href: "/chat", label: "Chat", icon: MessageSquare },
-  { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/vehicles", label: "Vehicles", icon: Car },
   { href: "/locations", label: "Locations", icon: MapPin },
+];
+
+const MOBILE_EXTRA_ITEMS = [
+  { href: "/notifications", label: "Notifications", icon: Bell },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -49,8 +52,20 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const isAdmin = isAdminRole(user?.role);
   const navItems = isAdmin
-    ? [...NAV_ITEMS, { href: "/admin", label: "Admin", icon: ShieldCheck }]
-    : NAV_ITEMS;
+    ? [...PRIMARY_NAV_ITEMS, { href: "/admin", label: "Admin", icon: ShieldCheck }]
+    : PRIMARY_NAV_ITEMS;
+  const mobileNavItems = isAdmin
+    ? [
+        ...PRIMARY_NAV_ITEMS.slice(0, 6),
+        ...MOBILE_EXTRA_ITEMS,
+        ...PRIMARY_NAV_ITEMS.slice(6),
+        { href: "/admin", label: "Admin", icon: ShieldCheck },
+      ]
+    : [
+        ...PRIMARY_NAV_ITEMS.slice(0, 6),
+        ...MOBILE_EXTRA_ITEMS,
+        ...PRIMARY_NAV_ITEMS.slice(6),
+      ];
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -83,19 +98,19 @@ export function AppShell({ children }: { children: ReactNode }) {
       />
 
       <header className="sticky top-0 z-40 border-b border-[#d6e8f5] bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-10">
-          <div className="flex items-center gap-6">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-4 2xl:gap-6">
             <Link
               href="/dashboard"
-              className="btn-press inline-flex items-center gap-2.5 text-[#172a46] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2563a8]"
+              className="btn-press inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[#172a46] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2563a8]"
             >
-              <CampusLiftMark size={28} />
-              <span className="font-display text-lg font-bold tracking-tight">
+              <CampusLiftMark size={26} />
+              <span className="font-display text-base font-bold tracking-tight sm:text-lg">
                 CampusLift
               </span>
             </Link>
 
-            <nav aria-label="App Navigation" className="hidden items-center gap-1 lg:flex">
+            <nav aria-label="App Navigation" className="hidden min-w-0 items-center gap-0.5 lg:flex 2xl:gap-1">
               {navItems.map((item) => {
                 const active =
                   pathname === item.href ||
@@ -106,22 +121,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                     key={item.href}
                     href={item.href}
                     className={cn(
-                      "btn-press inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors",
+                      "btn-press inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-semibold transition-colors 2xl:px-2.5 2xl:text-sm",
                       active
                         ? "bg-[#f7e64a] text-[#172a46] shadow-[0_1px_0_rgba(23,42,70,0.12)]"
                         : "text-[#3c5072] hover:bg-[#f2f7fc] hover:text-[#172a46]"
                     )}
                   >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <Icon className="hidden h-4 w-4 shrink-0 2xl:block" aria-hidden="true" />
                     <span>{item.label}</span>
                     {item.href === "/chat" && totalUnread > 0 && (
                       <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#e04f5f] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
                         {totalUnread}
-                      </span>
-                    )}
-                    {item.href === "/notifications" && unreadNotifications > 0 && (
-                      <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#e04f5f] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
-                        {unreadNotifications}
                       </span>
                     )}
                   </Link>
@@ -130,10 +140,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             <span
               className={cn(
-                "hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold sm:inline-flex",
+                "hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-bold xl:inline-flex",
                 user.can_drive
                   ? "border-[#1d7a46]/30 bg-[#e1f3e8] text-[#1d7a46]"
                   : isAdmin
@@ -141,21 +151,44 @@ export function AppShell({ children }: { children: ReactNode }) {
                     : "border-[#b3cbe2] bg-[#f2f7fc] text-[#3c5072]"
               )}
             >
-              <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              <BadgeCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{user.can_drive ? "Driver Mode" : isAdmin ? "Admin" : "Passenger"}</span>
             </span>
 
             <Link
+              href="/notifications"
+              title="Notifications"
+              aria-label={
+                unreadNotifications > 0
+                  ? `Notifications (${unreadNotifications} unread)`
+                  : "Notifications"
+              }
+              className={cn(
+                "btn-press relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors",
+                pathname === "/notifications"
+                  ? "border-[#172a46] bg-[#f7e64a] text-[#172a46]"
+                  : "border-[#b3cbe2] bg-white text-[#3c5072] hover:border-[#172a46] hover:text-[#172a46]"
+              )}
+            >
+              <Bell className="h-4 w-4" aria-hidden="true" />
+              {unreadNotifications > 0 && (
+                <span className="absolute -right-1 -top-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#e04f5f] px-1 py-0.5 text-[10px] font-bold leading-none text-white">
+                  {unreadNotifications > 99 ? "99+" : unreadNotifications}
+                </span>
+              )}
+            </Link>
+
+            <Link
               href="/profile"
               className={cn(
-                "btn-press hidden items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold md:inline-flex",
+                "btn-press hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[13px] font-semibold md:inline-flex",
                 pathname === "/profile"
                   ? "border-[#172a46] bg-[#172a46] text-white"
                   : "border-[#b3cbe2] bg-white text-[#172a46] hover:border-[#172a46]"
               )}
             >
-              <UserCircle2 className="h-4 w-4" aria-hidden="true" />
-              <span className="max-w-[140px] truncate">{user.full_name}</span>
+              <UserCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="max-w-[116px] truncate">{user.full_name}</span>
             </Link>
 
             <button
@@ -164,7 +197,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               disabled={signingOut}
               title="Sign out"
               aria-label="Sign out"
-              className="btn-press hidden h-9 w-9 items-center justify-center rounded-lg border border-[#b3cbe2] bg-white text-[#3c5072] hover:border-[#c2343f] hover:text-[#c2343f] disabled:opacity-50 md:inline-flex"
+              className="btn-press hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#b3cbe2] bg-white text-[#3c5072] hover:border-[#c2343f] hover:text-[#c2343f] disabled:opacity-50 md:inline-flex"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -174,7 +207,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={() => setMobileOpen((prev) => !prev)}
               aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
               aria-expanded={mobileOpen}
-              className="btn-press inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#b3cbe2] bg-white text-[#172a46] lg:hidden"
+              className="btn-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#b3cbe2] bg-white text-[#172a46] lg:hidden"
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -185,9 +218,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="border-t border-[#d6e8f5] bg-white px-4 py-4 lg:hidden">
             <nav
               aria-label="Mobile App Navigation"
-              className="mx-auto flex max-w-[1360px] flex-col gap-1.5 rounded-2xl border-2 border-[#172a46] bg-white p-3 shadow-[4px_4px_0_#172a46]"
+              className="mx-auto flex max-w-[1440px] flex-col gap-1.5 rounded-2xl border-2 border-[#172a46] bg-white p-3 shadow-[4px_4px_0_#172a46]"
             >
-              {navItems.map((item) => {
+              {mobileNavItems.map((item) => {
                 const active =
                   pathname === item.href ||
                   (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"));

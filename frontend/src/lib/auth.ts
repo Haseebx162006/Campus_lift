@@ -31,6 +31,21 @@ export interface RegisterPayload {
 }
 
 const ACCESS_STORAGE_KEY = "campuslift_access_token";
+const USER_CACHE_TTL_MS = 15_000;
+
+let cachedUser: { profile: UserProfile; cachedAt: number } | null = null;
+
+export function cacheUserProfile(profile: UserProfile | null): void {
+  cachedUser = profile ? { profile, cachedAt: Date.now() } : null;
+}
+
+export function consumeCachedUserProfile(): UserProfile | null {
+  if (!cachedUser) return null;
+  const { profile, cachedAt } = cachedUser;
+  cachedUser = null;
+  if (Date.now() - cachedAt > USER_CACHE_TTL_MS) return null;
+  return profile;
+}
 
 export function isCuiLahoreEmail(email: string): boolean {
   const normalized = email.trim().toLowerCase();

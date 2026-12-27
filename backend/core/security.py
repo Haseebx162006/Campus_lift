@@ -10,7 +10,7 @@ import jwt
 from core.config import get_settings
 
 
-password_hasher = PasswordHasher()
+password_hasher = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
 
 
 def normalize_email(email: str) -> str:
@@ -50,6 +50,14 @@ def verify_password(plain_password: str, password_hash: str) -> bool:
     try:
         return password_hasher.verify(password_hash, plain_password)
     except (VerifyMismatchError, VerificationError, InvalidHashError):
+        return False
+
+
+def needs_password_rehash(password_hash: str) -> bool:
+    """Return True if an existing Argon2id hash uses outdated parameters."""
+    try:
+        return password_hasher.check_needs_rehash(password_hash)
+    except InvalidHashError:
         return False
 
 

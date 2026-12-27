@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Cookie, Depends, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Request, Response, status
 from sqlalchemy.orm import Session
 
 from Models.User import User
@@ -42,10 +42,11 @@ def set_refresh_cookie(response: Response, raw_refresh_token: str) -> None:
 def register(
     request: Request,
     payload: RegisterRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ) -> MessageResponse:
     """Register a @cuilahore.edu.pk user and send a 6-digit email verification code."""
-    auth_service.register_user(db, payload)
+    auth_service.register_user(db, payload, background_tasks=background_tasks)
     return MessageResponse(
         message="Registration successful. Enter the 6-digit verification code sent to your @cuilahore.edu.pk email."
     )
@@ -68,10 +69,11 @@ def verify_email(
 def resend_verification(
     request: Request,
     payload: ResendVerificationRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ) -> MessageResponse:
     """Resend verification code for an unverified @cuilahore.edu.pk account."""
-    auth_service.resend_verification(db, payload.email)
+    auth_service.resend_verification(db, payload.email, background_tasks=background_tasks)
     return MessageResponse(
         message="If the account exists and is unverified, a new 6-digit verification code has been sent."
     )
@@ -143,10 +145,11 @@ def logout_all(
 def forgot_password(
     request: Request,
     payload: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ) -> MessageResponse:
     """Request a password reset link for an active @cuilahore.edu.pk account."""
-    auth_service.request_password_reset(db, payload.email)
+    auth_service.request_password_reset(db, payload.email, background_tasks=background_tasks)
     return MessageResponse(
         message="If an active account exists for this email, a password reset link has been sent."
     )

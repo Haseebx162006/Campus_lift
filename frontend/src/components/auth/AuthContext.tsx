@@ -6,12 +6,18 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { getMe, logoutAllSessions, signOutCurrent } from "@/lib/api";
-import { storeAccessToken, type UserProfile } from "@/lib/auth";
+import {
+  cacheUserProfile,
+  consumeCachedUserProfile,
+  storeAccessToken,
+  type UserProfile,
+} from "@/lib/auth";
 
 interface AuthContextValue {
   user: UserProfile | null;
@@ -23,19 +29,28 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+const FOCUS_REFRESH_COOLDOWN_MS = 60_000;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  const lastFetchedAtRef = useRef(0);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
 
   const refreshUser = useCallback(async (): Promise<UserProfile | null> => {
     try {
       const profile = await getMe();
+      lastFetchedAtRef.current = Date.now();
       setUser(profile);
       return profile;
     } catch {
+      cacheUserProfile(null);
       storeAccessToken(null);
       setUser(null);
       return null;
@@ -45,16 +60,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     async function bootstrap() {
+      const handoff = consumeCachedUserProfile();
+      if (handoff) {
+        if (active) {
+          lastFetchedAtRef.current = Date.now();
+          setUser(handoff);
+          setLoading(false);
+        }
+        return;
+      }
+
       try {
         const profile = await getMe();
         if (active) {
+          lastFetchedAtRef.current = Date.now();
           setUser(profile);
         }
       } catch {
+        cacheUserProfile(null);
         storeAccessToken(null);
         if (active) {
           setUser(null);
-          const nextParam = pathname ? `?next=${encodeURIComponent(pathname)}` : "";
+          const currentPath = pathnameRef.current;
+          const nextParam = currentPath ? `?next=${encodeURIComponent(currentPath)}` : "";
           router.replace(`/login${nextParam}`);
         }
       } finally {
@@ -64,7 +92,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     bootstrap();
 
     function handleFocus() {
-      if (document.visibilityState === "visible") {
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - lastFetchedAtRef.current > FOCUS_REFRESH_COOLDOWN_MS
+      ) {
         void refreshUser();
       }
     }
@@ -73,15 +104,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
       window.removeEventListener("focus", handleFocus);
     };
-  }, [pathname, router, refreshUser]);
+  }, [router, refreshUser]);
 
   const logout = useCallback(async () => {
+    cacheUserProfile(null);
     await signOutCurrent();
     setUser(null);
     router.replace("/login");
   }, [router]);
 
   const logoutAll = useCallback(async () => {
+    cacheUserProfile(null);
     await logoutAllSessions();
     setUser(null);
     router.replace("/login");

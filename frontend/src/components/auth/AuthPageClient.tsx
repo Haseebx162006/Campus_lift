@@ -20,6 +20,7 @@ import {
 import RotatingText from "@/components/RotatingText";
 import { CampusLiftMark } from "@/components/landing/CampusLiftMark";
 import {
+  cacheUserProfile,
   fetchCurrentUser,
   getStoredAccessToken,
   isCuiLahoreEmail,
@@ -88,7 +89,7 @@ export function AuthPageClient({ defaultMode }: { defaultMode?: AuthMode } = {})
   const [regDepartment, setRegDepartment] = useState("");
   const [regUniversityId, setRegUniversityId] = useState("");
 
-  const [checkingSession, setCheckingSession] = useState(true);
+  const [checkingSession, setCheckingSession] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -101,13 +102,20 @@ export function AuthPageClient({ defaultMode }: { defaultMode?: AuthMode } = {})
         const stored = getStoredAccessToken();
         if (stored) {
           const profile = await fetchCurrentUser(stored);
-          if (active) setUser(profile);
+          if (active) {
+            cacheUserProfile(profile);
+            setUser(profile);
+          }
           return;
         }
         const refreshed = await refreshAccessToken();
         const profile = await fetchCurrentUser(refreshed.access_token);
-        if (active) setUser(profile);
+        if (active) {
+          cacheUserProfile(profile);
+          setUser(profile);
+        }
       } catch {
+        cacheUserProfile(null);
         storeAccessToken(null);
       } finally {
         if (active) setCheckingSession(false);
@@ -143,6 +151,7 @@ export function AuthPageClient({ defaultMode }: { defaultMode?: AuthMode } = {})
     try {
       const tokens = await loginWithPassword(loginEmail, loginPassword);
       const profile = await fetchCurrentUser(tokens.access_token);
+      cacheUserProfile(profile);
       setUser(profile);
       if (safeNext) {
         router.replace(safeNext);
@@ -202,6 +211,7 @@ export function AuthPageClient({ defaultMode }: { defaultMode?: AuthMode } = {})
 
   async function handleLogout() {
     setSubmitting(true);
+    cacheUserProfile(null);
     await logoutSession();
     setUser(null);
     setSuccessMsg("Logged out cleanly.");
@@ -291,6 +301,7 @@ export function AuthPageClient({ defaultMode }: { defaultMode?: AuthMode } = {})
         try {
           const tokens = await loginWithPassword(normalizedEmail, pendingPassword);
           const profile = await fetchCurrentUser(tokens.access_token);
+          cacheUserProfile(profile);
           setUser(profile);
           if (safeNext) {
             router.replace(safeNext);

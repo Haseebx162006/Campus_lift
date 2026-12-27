@@ -3,7 +3,7 @@ import hmac
 import logging
 import uuid
 
-from fastapi import HTTPException, status
+from fastapi import BackgroundTasks, HTTPException, status
 from sqlalchemy.orm import Session
 
 from core.config import get_settings
@@ -15,6 +15,7 @@ from core.security import (
     hash_token,
     hash_verification_code,
     is_allowed_university_email,
+    needs_password_rehash,
     normalize_email,
     normalize_role,
     verify_password,
@@ -42,7 +43,11 @@ def send_password_reset_email(to_email: str, raw_token: str) -> None:
     email_service.send_password_reset_email(to_email, raw_token)
 
 
-def register_user(db: Session, payload: RegisterRequest) -> str:
+def register_user(
+    db: Session,
+    payload: RegisterRequest,
+    background_tasks: BackgroundTasks | None = None,
+) -> str:
     """Register a new @cuilahore.edu.pk user and send an email verification link."""
     settings = get_settings()
     email = normalize_email(payload.email)
@@ -87,7 +92,10 @@ def register_user(db: Session, payload: RegisterRequest) -> str:
         verification_expires_at=verification_expires_at,
     )
     db.commit()
-    send_verification_email(email, verification_code)
+    if background_tasks is not None:
+        background_tasks.add_task(send_verification_email, email, verification_code)
+    else:
+        send_verification_email(email, verification_code)
     return verification_code
 
 
@@ -137,7 +145,11 @@ def verify_email_code(db: Session, raw_email: str, raw_code: str) -> None:
     db.commit()
 
 
-def resend_verification(db: Session, raw_email: str) -> None:
+def resend_verification(
+    db: Session,
+    raw_email: str,
+    background_tasks: BackgroundTasks | None = None,
+) -> None:
     """Generate and send a fresh 6-digit verification code for an unverified user."""
     settings = get_settings()
     email = normalize_email(raw_email)
@@ -158,7 +170,10 @@ def resend_verification(db: Session, raw_email: str) -> None:
     )
     user.updated_at = utcnow_naive()
     db.commit()
-    send_verification_email(email, verification_code)
+    if background_tasks is not None:
+        background_tasks.add_task(send_verification_email, email, verification_code)
+    else:
+        send_verification_email(email, verification_code)
 
 
 def login_user(
@@ -176,12 +191,13 @@ def login_user(
             detail="Only @cuilahore.edu.pk email addresses are allowed.",
         )
 
-    user = auth_repo.get_user_by_email(db, email)
-    if user is None:
+    user_and_profile = auth_repo.get_user_and_profile_by_email(db, email)
+    if user_and_profile is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
         )
+    user, profile = user_and_profile
 
     if not user.is_active:
         raise HTTPException(
@@ -213,8 +229,10 @@ def login_user(
             detail="Email address is not verified. Please check your inbox or resend the verification email.",
         )
 
-    profile = auth_repo.get_user_profile(db, user.user_id)
     can_drive = bool(profile.can_drive) if profile else False
+
+    if needs_password_rehash(user.password_hash):
+        user.password_hash = hash_password(payload.password)
 
     user.failed_login_count = 0
     user.locked_until = None
@@ -285,7 +303,8 @@ def refresh_session(
             detail="Refresh token expired.",
         )
 
-    user = auth_repo.get_user_by_id(db, token_row.user_id)
+    user_and_profile = auth_repo.get_user_and_profile_by_id(db, token_row.user_id)
+    user, profile = user_and_profile if user_and_profile is not None else (None, None)
     if (
         user is None
         or not user.is_active
@@ -297,7 +316,6 @@ def refresh_session(
             detail="Account is not permitted to access the system.",
         )
 
-    profile = auth_repo.get_user_profile(db, user.user_id)
     can_drive = bool(profile.can_drive) if profile else False
 
     new_raw_token = generate_random_token()
@@ -345,7 +363,11 @@ def logout_all_sessions(db: Session, user_id: int) -> None:
     db.commit()
 
 
-def request_password_reset(db: Session, raw_email: str) -> None:
+def request_password_reset(
+    db: Session,
+    raw_email: str,
+    background_tasks: BackgroundTasks | None = None,
+) -> None:
     """Generate and send a one-time password reset token for an active @cuilahore.edu.pk account."""
     settings = get_settings()
     email = normalize_email(raw_email)
@@ -367,7 +389,10 @@ def request_password_reset(db: Session, raw_email: str) -> None:
     )
     user.updated_at = now
     db.commit()
-    send_password_reset_email(email, raw_token)
+    if background_tasks is not None:
+        background_tasks.add_task(send_password_reset_email, email, raw_token)
+    else:
+        send_password_reset_email(email, raw_token)
 
 
 def reset_password_with_token(db: Session, raw_token: str, new_password: str) -> None:
